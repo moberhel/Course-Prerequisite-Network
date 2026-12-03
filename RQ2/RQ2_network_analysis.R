@@ -55,14 +55,16 @@ cat("Network is a DAG:", is_dag(g), "\n")
 # ------------------------------------------------------------------
 # 3. Betweenness centrality (gateway / bottleneck courses)
 # ------------------------------------------------------------------
+# weights = NA: count shortest paths in hops. By default igraph would use the raw
+# `weight` column (1/n_alternatives) as edge length, making option edges "shorter".
 # (a) whole UBCO network - paths may pass through non-Science courses
-bet_full_raw  <- betweenness(g, directed = TRUE, normalized = FALSE)
+bet_full_raw  <- betweenness(g, directed = TRUE, weights = NA, normalized = FALSE)
 bet_full_norm <- bet_full_raw / ((n - 1) * (n - 2))
 
 # (b) Science-only induced subgraph - bottlenecks inside Science programs
 sci_names <- ids[is_sci & is_current]
 g_sci     <- induced_subgraph(g, V(g)[name %in% sci_names])
-bet_sci_raw  <- betweenness(g_sci, directed = TRUE, normalized = FALSE)
+bet_sci_raw  <- betweenness(g_sci, directed = TRUE, weights = NA, normalized = FALSE)
 m <- vcount(g_sci)
 bet_sci_norm <- bet_sci_raw / ((m - 1) * (m - 2))
 cat("Science subgraph:", m, "nodes,", ecount(g_sci), "edges\n")
