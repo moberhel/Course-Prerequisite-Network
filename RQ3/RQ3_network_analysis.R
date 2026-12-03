@@ -110,3 +110,59 @@ cat("Modularity of the subject partition:",
     round(modularity(undirected, as.integer(factor(V(connected)$subject)), weights = NA), 3),
     "; NMI between communities and subjects:",
     round(compare(membership(louvain), as.integer(factor(V(connected)$subject)), "nmi"), 3), "\n")
+
+theme_set(theme_minimal(base_size = 12))
+
+top_15 <- head(results, 15)
+top_15$label <- factor(top_15$course, levels = rev(top_15$course))
+p1 <- ggplot(top_15, aes(x = cross_dept_out_weighted, y = label, fill = subject)) +
+  geom_col() +
+  geom_text(aes(label = paste(subjects_unlocked, "subjects")), hjust = -0.1, size = 3) +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.15))) +
+  labs(
+    title = "Courses that bridge the most departments",
+    subtitle = "Top 15 by bridge score; label = other subjects whose courses require it",
+    x = "Option-weighted cross-department dependents",
+    y = NULL,
+    fill = "Subject"
+  )
+ggsave(output_path("figures", "rq3_top_bridge_courses.png"),
+       p1, width = 9, height = 6, dpi = 150)
+
+# Heatmap of the 15 subjects with the most cross-department requirement weight.
+subject_total <- tapply(c(subject_links$requirement_equivalents, subject_links$requirement_equivalents),
+                        c(subject_links$source_subject, subject_links$target_subject), sum)
+top_subjects <- names(head(sort(subject_total, decreasing = TRUE), 15))
+heat <- subject_links[subject_links$source_subject %in% top_subjects &
+                        subject_links$target_subject %in% top_subjects, ]
+p2 <- ggplot(heat, aes(x = target_subject, y = source_subject, fill = requirement_equivalents)) +
+  geom_tile(colour = "white") +
+  geom_text(aes(label = round(requirement_equivalents, 1)), size = 2.8) +
+  scale_fill_gradient(low = "#DCE6F2", high = "#2C5D8F") +
+  labs(
+    title = "Cross-department prerequisite links",
+    subtitle = "15 subjects with the most cross-department requirement weight",
+    x = "Dependent course subject",
+    y = "Prerequisite subject",
+    fill = "Requirement-\nequivalents"
+  ) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+ggsave(output_path("figures", "rq3_subject_links.png"),
+       p2, width = 9, height = 7, dpi = 150)
+
+# Subject mix of the 12 largest communities; segments under 5 courses unlabelled.
+mix <- as.data.frame(table(community = community, subject = subject))
+mix <- mix[mix$Freq > 0 & as.integer(as.character(mix$community)) <= 12, ]
+mix$community <- factor(paste("Community", mix$community),
+                        levels = rev(paste("Community", 1:12)))
+p3 <- ggplot(mix, aes(x = Freq, y = community, fill = subject)) +
+  geom_col(colour = "white", linewidth = 0.2, show.legend = FALSE) +
+  geom_text(aes(label = ifelse(Freq >= 5, as.character(subject), "")),
+            position = position_stack(vjust = 0.5), size = 2.6) +
+  labs(
+    title = "Subject mix of the largest Louvain communities",
+    x = "Courses",
+    y = NULL
+  )
+ggsave(output_path("figures", "rq3_communities.png"),
+       p3, width = 10, height = 6, dpi = 150)
