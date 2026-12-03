@@ -13,6 +13,7 @@
 library(igraph)
 library(ggplot2)
 source("R/00_load_network.R")
+source("R/01_requirements.R")
 
 # ------------------------------------------------------------------
 # 0. Configuration (edit here if the Science definition changes)
@@ -83,62 +84,14 @@ for (v in ids) {
 # 5. Prerequisite logic (AND / OR) so that "removal" is realistic
 #    A plain graph treats every edge as mandatory. Many UBCO prerequisites are
 #    "one of A, B, C", so deleting one of them does not block the course.
-#    We rebuild each course's requirement as a set of clauses:
-#      - required edge (in every path)      -> need that course        (k = 1, 1 source)
-#      - one_of group (same n_alternatives) -> need >= 1 of the group  (k = 1)
-#      - two_of group                       -> need >= 2 of the group  (k = 2)
-#      - edges that belong to only some whole-requirement alternatives
-#        ("either (a) ... or (b) ...")      -> need >= 1 of them       (k = 1)
+#    R/01_requirements.R rebuilds each course's requirement as AND/OR clauses
+#    (required / one-of / two-of / "either (a) or (b)") and finds which courses
+#    can still be reached. Retired codes are treated as always available.
 #    Standing, permission, credit-count and program restrictions are NOT modelled
 #    (they cannot be expressed as edges), so blocking is a lower bound.
 # ------------------------------------------------------------------
-clauses <- vector("list", n); names(clauses) <- ids
-
-for (t in unique(pre$target)) {
-  e <- pre[pre$target == t, ]
-  core <- e[e$in_every_path %in% TRUE, ]
-  alt  <- e[!(e$in_every_path %in% TRUE), ]
-  cl <- list()
-  req <- core[core$requirement == "required", ]
-  for (s in req$source) cl[[length(cl) + 1]] <- list(src = idx[[s]], k = 1L)
-  for (rq in c("one_of", "two_of")) {
-    sub <- core[core$requirement == rq, ]
-    if (nrow(sub) == 0) next
-    for (grp in split(sub, sub$n_alternatives)) {
-      src <- idx[grp$source]
-      cl[[length(cl) + 1]] <- list(src = unname(src),
-                                   k = as.integer(min(if (rq == "two_of") 2 else 1, length(src))))
-    }
-  }
-  if (nrow(alt) > 0)
-    cl[[length(cl) + 1]] <- list(src = unname(idx[alt$source]), k = 1L)
-  clauses[[t]] <- cl
-}
-
-has_clauses <- !vapply(clauses, is.null, logical(1))
-
-satisfied <- function(t_i, avail) {
-  for (cl in clauses[[t_i]]) if (sum(avail[cl$src]) < cl$k) return(FALSE)
-  TRUE
-}
-
-# Fixpoint: which courses can eventually be taken, given a starting availability
-# Retired codes are treated as always available (they cannot be "removed").
-retired <- !is_current
-base_start <- !has_clauses | retired
-
-propagate <- function(avail, todo) {
-  repeat {
-    changed <- FALSE
-    for (t_i in todo) {
-      if (!avail[t_i] && satisfied(t_i, avail)) { avail[t_i] <- TRUE; changed <- TRUE }
-    }
-    if (!changed) break
-  }
-  avail
-}
-
-baseline <- propagate(base_start, which(has_clauses & !retired))
+req <- build_requirement_clauses(course_data)
+baseline <- reachable_courses(req)
 cat("Courses accessible in baseline:", sum(baseline & is_current), "of", sum(is_current), "\n")
 cat("Science upper-level accessible in baseline:", sum(baseline & is_sci_up), "of", sum(is_sci_up), "\n")
 
@@ -152,18 +105,8 @@ res <- data.frame(course = ids[cand], blocked_sci_upper = 0L, blocked_sci_upper_
 
 for (j in seq_along(cand)) {
   c_i <- cand[j]
-  desc <- idx[setdiff(names(subcomponent(g, ids[c_i], mode = "out")), ids[c_i])]
-  avail <- baseline
-  avail[c(c_i, desc)] <- FALSE                 # reset everything that could be affected
-  avail[c_i] <- FALSE
-  todo <- intersect(desc, which(has_clauses & !retired))
-  start <- avail
-  start[desc[!has_clauses[desc]]] <- TRUE      # descendants without clauses stay available
-  after <- propagate(start, todo)
-
-  blocked <- baseline & !after & is_current
-  blocked[c_i] <- FALSE
-  b_up <- which(blocked & is_sci_up)
+  blocked <- removal_impact(req, ids[c_i], baseline) & is_current
+  b_up <- unname(which(blocked & is_sci_up))
   direct_children <- idx[pre$target[pre$source == ids[c_i]]]
 
   res$blocked_sci_upper[j]        <- length(b_up)
