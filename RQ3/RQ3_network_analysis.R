@@ -34,6 +34,31 @@ participation <- function(module) {
 subject <- setNames(V(g)$subject, V(g)$name)
 participation_subject <- participation(subject)
 
+# Louvain communities on the undirected graph of courses with at least one
+# prerequisite link (the 604 isolated courses would each be their own community).
+# Communities are numbered by size, 1 = largest. Fixed seed: Louvain is randomised.
+connected <- induced_subgraph(g, degree(g) > 0)
+undirected <- as_undirected(connected, mode = "collapse")
+set.seed(421)
+louvain <- cluster_louvain(undirected, weights = NA)
+size_order <- rank(-sizes(louvain), ties.method = "first")
+community <- setNames(rep(NA_integer_, vcount(g)), V(g)$name)
+community[V(connected)$name] <- size_order[membership(louvain)]
+participation_community <- participation(community)
+
+communities <- do.call(rbind, lapply(sort(unique(na.omit(community))), function(k) {
+  counts <- sort(table(subject[community %in% k]), decreasing = TRUE)
+  data.frame(
+    community = k,
+    courses = sum(counts),
+    subjects = length(counts),
+    main_subject = names(counts)[1],
+    main_subject_share = as.numeric(counts[1]) / sum(counts),
+    subject_mix = paste(names(counts), counts, collapse = ", ")
+  )
+}))
+write.csv(communities, output_path("tables", "rq3_communities.csv"), row.names = FALSE)
+
 subject_links <- aggregate(
   cbind(edges = 1, requirement_equivalents = option_weight) ~ source_subject + target_subject,
   data = cross, FUN = sum
@@ -53,6 +78,8 @@ results <- data.frame(
   subjects_unlocked = as.integer(subjects_unlocked[current$course]),
   cross_dept_in = as.integer(cross_in[current$course]),
   participation_subject = participation_subject[current$course],
+  community = community[current$course],
+  participation_community = participation_community[current$course],
   stringsAsFactors = FALSE
 )
 results <- results[order(-results$cross_dept_out_weighted), ]
@@ -63,3 +90,9 @@ cat("Cross-department edges:", nrow(cross), "of", ecount(g),
     sprintf("(%.1f of %.1f requirement-equivalents)\n",
             sum(cross$option_weight), sum(edges$option_weight)))
 cat("Current courses with a cross-department dependent:", sum(results$cross_dept_out > 0), "\n")
+cat("Louvain:", length(louvain), "communities among", vcount(connected),
+    "connected courses; modularity", round(modularity(louvain), 3), "\n")
+cat("Modularity of the subject partition:",
+    round(modularity(undirected, as.integer(factor(V(connected)$subject)), weights = NA), 3),
+    "; NMI between communities and subjects:",
+    round(compare(membership(louvain), as.integer(factor(V(connected)$subject)), "nmi"), 3), "\n")
