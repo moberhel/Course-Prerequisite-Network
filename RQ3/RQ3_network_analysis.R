@@ -22,6 +22,18 @@ cross_in <- strength(g, mode = "in", weights = is_cross)
 subjects_unlocked <- tapply(cross$target_subject, factor(cross$from, levels = V(g)$name),
                             function(s) length(unique(s)), default = 0)
 
+# Participation coefficient: 1 - sum over modules of (edges to that module /
+# degree)^2, over in- and out-edges. 0 = every neighbour in one module.
+participation <- function(module) {
+  neighbour_module <- table(factor(c(edges$from, edges$to), levels = V(g)$name),
+                            module[c(edges$to, edges$from)])
+  p <- 1 - rowSums((neighbour_module / rowSums(neighbour_module))^2)
+  p[is.na(p)] <- 0
+  p
+}
+subject <- setNames(V(g)$subject, V(g)$name)
+participation_subject <- participation(subject)
+
 subject_links <- aggregate(
   cbind(edges = 1, requirement_equivalents = option_weight) ~ source_subject + target_subject,
   data = cross, FUN = sum
@@ -40,6 +52,7 @@ results <- data.frame(
   cross_dept_out_weighted = cross_out_weighted[current$course],
   subjects_unlocked = as.integer(subjects_unlocked[current$course]),
   cross_dept_in = as.integer(cross_in[current$course]),
+  participation_subject = participation_subject[current$course],
   stringsAsFactors = FALSE
 )
 results <- results[order(-results$cross_dept_out_weighted), ]
