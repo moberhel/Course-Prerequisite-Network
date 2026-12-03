@@ -82,7 +82,18 @@ results <- data.frame(
   participation_community = participation_community[current$course],
   stringsAsFactors = FALSE
 )
-results <- results[order(-results$cross_dept_out_weighted), ]
+# Bridge score: mean percentile rank (0 = lowest, 1 = highest) of how much of
+# other departments' requirements a course accounts for and how many other
+# departments it feeds. Participation is reported but not scored: it is high for
+# any low-degree course whose few links are split evenly, and it would count
+# breadth twice.
+bridge_measures <- c("cross_dept_out_weighted", "subjects_unlocked")
+results$bridge_score <- rowMeans(sapply(
+  results[bridge_measures],
+  function(x) (rank(x) - 1) / (length(x) - 1)
+))
+results <- results[order(-results$bridge_score), ]
+results$bridge_rank <- seq_len(nrow(results))
 write.csv(results, output_path("tables", "rq3_bridge_courses.csv"), row.names = FALSE)
 
 cat("Network:", vcount(g), "courses,", ecount(g), "prerequisite edges\n")
@@ -90,6 +101,9 @@ cat("Cross-department edges:", nrow(cross), "of", ecount(g),
     sprintf("(%.1f of %.1f requirement-equivalents)\n",
             sum(cross$option_weight), sum(edges$option_weight)))
 cat("Current courses with a cross-department dependent:", sum(results$cross_dept_out > 0), "\n")
+cat("\nTop 15 bridge courses:\n")
+print(head(results[, c("bridge_rank", "course", bridge_measures, "community", "bridge_score")], 15),
+      row.names = FALSE)
 cat("Louvain:", length(louvain), "communities among", vcount(connected),
     "connected courses; modularity", round(modularity(louvain), 3), "\n")
 cat("Modularity of the subject partition:",
