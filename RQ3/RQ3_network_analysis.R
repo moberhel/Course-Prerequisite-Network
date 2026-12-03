@@ -22,6 +22,16 @@ cross_in <- strength(g, mode = "in", weights = is_cross)
 subjects_unlocked <- tapply(cross$target_subject, factor(cross$from, levels = V(g)$name),
                             function(s) length(unique(s)), default = 0)
 
+# Cross-department proportion: share of a course's prerequisite links (in + out)
+# that cross departments, so courses with different numbers of links can be
+# compared. The weighted version uses option_weight for both. NA for courses
+# with no prerequisite links.
+cross_proportion <- strength(g, mode = "all", weights = is_cross) / degree(g, mode = "all")
+cross_proportion_weighted <- strength(g, mode = "all", weights = is_cross * E(g)$option_weight) /
+  strength(g, mode = "all", weights = E(g)$option_weight)
+cross_proportion[is.nan(cross_proportion)] <- NA
+cross_proportion_weighted[is.nan(cross_proportion_weighted)] <- NA
+
 # Participation coefficient: 1 - sum over modules of (edges to that module /
 # degree)^2, over in- and out-edges. 0 = every neighbour in one module.
 participation <- function(module) {
@@ -77,6 +87,8 @@ results <- data.frame(
   cross_dept_out_weighted = cross_out_weighted[current$course],
   subjects_unlocked = as.integer(subjects_unlocked[current$course]),
   cross_dept_in = as.integer(cross_in[current$course]),
+  cross_dept_proportion = cross_proportion[current$course],
+  cross_dept_proportion_weighted = cross_proportion_weighted[current$course],
   participation_subject = participation_subject[current$course],
   community = community[current$course],
   participation_community = participation_community[current$course],
@@ -86,7 +98,8 @@ results <- data.frame(
 # other departments' requirements a course accounts for and how many other
 # departments it feeds. Participation is reported but not scored: it is high for
 # any low-degree course whose few links are split evenly, and it would count
-# breadth twice.
+# breadth twice. Cross-department proportion is not scored for the same reason:
+# a course whose one or two links all cross departments scores 1.
 bridge_measures <- c("cross_dept_out_weighted", "subjects_unlocked")
 results$bridge_score <- rowMeans(sapply(
   results[bridge_measures],
@@ -101,6 +114,10 @@ cat("Cross-department edges:", nrow(cross), "of", ecount(g),
     sprintf("(%.1f of %.1f requirement-equivalents)\n",
             sum(cross$option_weight), sum(edges$option_weight)))
 cat("Current courses with a cross-department dependent:", sum(results$cross_dept_out > 0), "\n")
+cat("Current courses with any cross-department link:",
+    sum(results$cross_dept_proportion > 0, na.rm = TRUE), "of",
+    sum(!is.na(results$cross_dept_proportion)), "with prerequisite links;",
+    sum(results$cross_dept_proportion == 1, na.rm = TRUE), "have proportion 1\n")
 cat("\nTop 15 bridge courses:\n")
 print(head(results[, c("bridge_rank", "course", bridge_measures, "community", "bridge_score")], 15),
       row.names = FALSE)
