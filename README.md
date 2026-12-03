@@ -28,6 +28,7 @@ Tests: `Rscript tests/test_load_network.R` (base R, no extra packages).
 ## Research questions
 - RQ1: Run `Rscript RQ1/RQ1_network_analysis.R` to generate centrality tables and figures.
 - RQ2: Run `Rscript RQ2/RQ2_network_analysis.R` to generate access-constraint tables and figures.
+- RQ3: Run `Rscript RQ3/RQ3_network_analysis.R` to generate interdisciplinary-bridge tables and figures.
 
 Source: UBC Okanagan Academic Calendar, Course Descriptions (https://okanagan.calendar.ubc.ca/course-descriptions). Collection date is not recorded here.
 
