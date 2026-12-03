@@ -1,11 +1,13 @@
 # COSC 421 - Research Question 1
-# Which UBCO courses are the most fundamental within the prerequisite network?
+# Which UBCO courses are the most fundamental within the prerequisite network,
+# and how does their removal affect access to upper-level courses?
 
 # Run from the repository root: Rscript RQ1/RQ1_network_analysis.R
 
 library(igraph)
 library(ggplot2)
 source("R/00_load_network.R")
+source("R/01_requirements.R")
 
 course_data <- load_course_data()
 g <- build_prereq_graph(course_data)
@@ -70,6 +72,34 @@ results$composite_score <- rowMeans(sapply(
 results <- results[order(-results$composite_score), ]
 results$composite_rank <- seq_len(nrow(results))
 
+# Removal impact on upper-level access (all subjects). Each course's requirement
+# is rebuilt as AND/OR clauses (R/01_requirements.R), so removing one option of
+# a "one of" group does not block the course. For every current course with
+# dependents: remove it alone and count current 300+ courses that can no longer
+# be reached, how many of those list it directly, and how many subjects they
+# span. Retired codes count as always available, so they get NA. Standing,
+# permission, credit-count and program restrictions are not modelled, so these
+# counts are a lower bound. (RQ2 does the Science-only version.)
+req <- build_requirement_clauses(course_data)
+baseline <- reachable_courses(req)
+upper_level <- setNames(nodes$upper_level, nodes$course)
+results$upper_level_blocked <- NA_integer_
+results$upper_level_blocked_direct <- NA_integer_
+results$upper_level_subjects_blocked <- NA_integer_
+current <- !results$retired
+results[current, c("upper_level_blocked", "upper_level_blocked_direct",
+                   "upper_level_subjects_blocked")] <- 0L
+blocked_upper <- list()
+for (i in which(current & results$out_degree > 0)) {
+  course <- results$course[i]
+  blocked <- names(which(removal_impact(req, course, baseline) & upper_level))
+  blocked_upper[[course]] <- blocked
+  direct <- as_ids(adjacent_vertices(g, course, mode = "out")[[1]])
+  results$upper_level_blocked[i] <- length(blocked)
+  results$upper_level_blocked_direct[i] <- sum(blocked %in% direct)
+  results$upper_level_subjects_blocked[i] <- length(unique(nodes$subject[match(blocked, nodes$course)]))
+}
+
 write.csv(results,
           output_path("tables", "rq1_centrality_results.csv"),
           row.names = FALSE)
@@ -106,6 +136,36 @@ cat("Network is a DAG:", is_dag(g), "\n")
 cat("\nTop 20 central courses:\n")
 print(top_20[, c("composite_rank", "course", composite_measures, "composite_score")],
       row.names = FALSE)
+cat("\nUpper-level courses reachable in baseline:", sum(baseline & upper_level), "of",
+    sum(upper_level), "\n")
+cat("Current courses whose removal blocks at least one upper-level course:",
+    sum(results$upper_level_blocked > 0, na.rm = TRUE), "\n")
+removal_columns <- c("composite_rank", "course", "out_degree", "mandatory_dependents",
+                     "downstream_reach", "upper_level_blocked", "upper_level_blocked_direct",
+                     "upper_level_subjects_blocked")
+removable <- results[!results$retired & results$out_degree > 0, ]
+top_blockers <- head(results[order(-results$upper_level_blocked, results$composite_rank), ], 15)
+cat("Current courses with dependents:", nrow(removable), "\n")
+cat("Spearman correlation, downstream reach vs upper-level blocked (those courses):",
+    round(cor(removable$downstream_reach, removable$upper_level_blocked,
+              method = "spearman"), 2), "\n")
+cat("\nTop 20 central courses: upper-level removal impact\n")
+print(top_20[, removal_columns], row.names = FALSE)
+cat("\nTop 15 by upper-level courses blocked:\n")
+print(top_blockers[, removal_columns], row.names = FALSE)
+cat("\nSubjects of the upper-level courses blocked:\n")
+for (course in unique(c(top_20$course, top_blockers$course))) {
+  blocked <- blocked_upper[[course]]
+  if (length(blocked) == 0) next
+  counts <- table(sub(" .*", "", blocked))
+  cat(sprintf("  %s: %s\n", course, paste(names(counts), counts, collapse = ", ")))
+  if (length(blocked) <= 5) cat(sprintf("    (%s)\n", paste(blocked, collapse = ", ")))
+}
+
+cat("\nIn-degree (direct prerequisites): courses with 0:", sum(results$in_degree == 0),
+    "; top 20 with 0:", sum(top_20$in_degree == 0), "\n")
+print(head(results[order(-results$in_degree), c("course", "level", "in_degree",
+                                                "composite_rank")], 5), row.names = FALSE)
 
 theme_set(theme_minimal(base_size = 12))
 
@@ -189,3 +249,19 @@ p4 <- ggplot(top_by_measure, aes(x = value, y = key, fill = degree_type)) +
   theme(legend.position = "top")
 ggsave(output_path("figures", "rq1_top10_by_measure.png"),
        p4, width = 10, height = 11, dpi = 150)
+
+top_20_removable <- top_20[!top_20$retired, ]
+p5 <- ggplot(removable, aes(x = downstream_reach, y = upper_level_blocked)) +
+  geom_point(alpha = 0.4, size = 1.5, colour = "grey50") +
+  geom_point(data = top_20_removable, colour = "#E45756", size = 2) +
+  geom_text(data = top_20_removable, aes(label = course), colour = "#E45756",
+            size = 3, hjust = -0.15, check_overlap = TRUE) +
+  scale_x_continuous(expand = expansion(mult = c(0.03, 0.12))) +
+  labs(
+    title = "Downstream reach vs. upper-level courses blocked by removal",
+    subtitle = "Current courses with dependents; red: top 20 by composite rank (retired codes excluded)",
+    x = "Courses reachable downstream",
+    y = "300+ courses that become unreachable if removed"
+  )
+ggsave(output_path("figures", "rq1_reach_vs_blocked.png"),
+       p5, width = 9, height = 6, dpi = 150)
