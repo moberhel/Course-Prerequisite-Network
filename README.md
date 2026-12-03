@@ -21,9 +21,24 @@ What the loader adds on top of the raw CSVs:
 - `edges$option_weight` = how much of the target course's requirement one edge accounts for: `share`, divided by `alt_paths_in_course` when `in_every_path` is false; 0 for recommended edges. A required edge is 1, one of 4 is 0.25, and one of 2 inside one of 2 "either (a) or (b)" alternatives is 0.25.
 - Checks that every edge endpoint exists and that there are no duplicate edges of the same type and no self-loops.
 
+Prerequisite logic (AND/OR) for removal and pathway questions lives in `R/01_requirements.R`:
+
+```r
+source("R/01_requirements.R")
+req <- build_requirement_clauses(course_data)   # each course's requirement as clauses
+course_clauses(req, "MATH 200")                 # list of (sources, k): need k of sources, for every clause
+baseline <- reachable_courses(req)              # which courses can be taken at all
+blocked <- removal_impact(req, "MATH 100", baseline)   # TRUE for courses lost without MATH 100
+```
+
+- A required edge is a clause of one course; a "one of" group needs 1 of its courses and a "two of" group needs 2 (groups are inferred from `n_alternatives`); edges in only some "either (a) or (b)" alternatives form one "at least one of" clause.
+- Retired codes count as always available. Standing, permission, credit-count and program restrictions are not modelled, so blocking counts are a lower bound.
+
 Generated tables and figures go in `output/tables/` and `output/figures/`.
 
-Tests: `Rscript tests/test_load_network.R` (base R, no extra packages).
+Tests (base R, no extra packages):
+- `Rscript tests/test_load_network.R`
+- `Rscript tests/test_requirements.R`
 
 ## Research questions
 - RQ1: Run `Rscript RQ1/RQ1_network_analysis.R` to generate centrality tables and figures.
