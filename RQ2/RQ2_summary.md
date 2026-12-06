@@ -47,7 +47,8 @@
 - **Cross-subject dependencies:** the largest are MATH → PHYS (24 blocked course pairs) and BIOL → BIOC (10); most other blocking stays within a subject (BIOL→BIOL 80, COSC→COSC 72, MATH→MATH 45, CHEM→CHEM 28).
 
 ## Limitations
-- Standing, permission, credit-count and program restrictions are not edges, so blocking counts are a **lower bound**.
+- Standing, permission, credit-count and program restrictions are not edges, so blocking counts are a **lower bound**, except for the either/or courses in the next point.
+- "Either (a) or (b)" branches are read from the calendar wording, and a course needs every course of at least one branch. A branch that names no course (credits, standing, permission or a high-school course) is not counted as a route, so the courses named in the other branch are treated as needed and blocking can be **overstated** for those courses.
 - The edge table does not identify which one-of options belong together. Options with different `n_alternatives` are different groups; several groups of the same size on one course (79 courses, e.g. COSC 344: "one of COSC 210, COSC 222 and one of MATH 200, APSC 248 and one of MATH 221, APSC 179") are separated by the order the calendar wording cites them in.
 - Retired course codes are treated as always available.
 - High-school and placement equivalents are not modelled (they appear only in the calendar text).

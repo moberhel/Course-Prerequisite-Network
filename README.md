@@ -27,13 +27,16 @@ Prerequisite logic (AND/OR) for removal and pathway questions lives in `R/01_req
 source("R/01_requirements.R")
 req <- build_requirement_clauses(course_data)   # each course's requirement as clauses
 course_clauses(req, "MATH 200")                 # list of (sources, k): need k of sources, for every clause
+course_branches(req, "BIOL 204")                # "either (a) or (b)": list of branches, each a list of clauses
 baseline <- reachable_courses(req)              # which courses can be taken at all
 blocked <- removal_impact(req, "MATH 100", baseline)   # TRUE for courses lost without MATH 100
 ```
 
-- A required edge is a clause of one course; a "one of" group needs 1 of its courses and a "two of" group needs 2; edges in only some "either (a) or (b)" alternatives form one "at least one of" clause.
+- A required edge is a clause of one course; a "one of" group needs 1 of its courses and a "two of" group needs 2. A course is satisfied when every clause from `course_clauses()` holds and, for an "either (a) or (b)" requirement, every clause of at least one branch from `course_branches()` holds (BIOL 204: BIOL 125, or both BIOL 117 and BIOL 122).
 - The edge table does not say which options belong together. Options with different `n_alternatives` are different groups. Several groups of the same size on one course ("one of A, B and one of C, D", 79 courses) are separated by the order `prereq_text` cites the courses in; if the wording does not account for every option, the groups stay merged and `build_requirement_clauses()` warns with the course code (no course in the current data needs this).
-- Retired codes count as always available. Standing, permission, credit-count and program restrictions are not modelled, so blocking counts are a lower bound.
+- The edge table does not say which "either (a) or (b)" branch an edge is in, so branches are read from `prereq_text` too (lettered "(a) ... (b) ..." alternatives, or "; or" / ". or" / ", or" between them). If the wording cannot be used, the course needs at least one of its branch courses and `build_requirement_clauses()` warns with the course code (no course in the current data needs this).
+- A branch that names no course (credits, standing, permission or a high-school course, as in "6 credits of HIST; or HIST 116") is not counted as a route; if only one branch names courses, those courses are required. 82 of the 115 either/or courses have such a branch, so their blocking can be overstated.
+- Retired codes count as always available. Standing, permission, credit-count and program restrictions are not modelled, so blocking counts are a lower bound except for the either/or courses above.
 
 Generated tables and figures go in `output/tables/` and `output/figures/`.
 

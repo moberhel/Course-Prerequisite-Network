@@ -88,7 +88,8 @@ for (v in ids) {
 #    (required / one-of / two-of / "either (a) or (b)") and finds which courses
 #    can still be reached. Retired codes are treated as always available.
 #    Standing, permission, credit-count and program restrictions are NOT modelled
-#    (they cannot be expressed as edges), so blocking is a lower bound.
+#    (they cannot be expressed as edges), so blocking is a lower bound, except
+#    that an either/or branch naming no course is not counted as a route.
 # ------------------------------------------------------------------
 req <- build_requirement_clauses(course_data)
 baseline <- reachable_courses(req)
