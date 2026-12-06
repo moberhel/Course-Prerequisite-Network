@@ -14,7 +14,7 @@ All calculations run in `RQ1_network_analysis.R` using the shared loader.
 4. **Downstream reach** and **prerequisite reach**: number of descendants and ancestors.
 5. **Betweenness** (directed, normalized, path length in steps).
 6. **Composite foundation score**: mean percentile rank (0 = lowest, 1 = highest) of option-weighted out-degree, weighted PageRank, option-weighted harmonic and downstream reach. Betweenness is not in the composite: it measures bridging, not foundation, and is 0 for all 813 courses that have no prerequisites.
-7. **Upper-level removal impact** (all subjects). Each course's requirement is rebuilt as AND/OR clauses with the shared helper `R/01_requirements.R`: a required course must be taken, a "one of" group needs one of its courses, a "two of" group needs two, and "either (a) or (b)" edges need at least one. Each current course with dependents (537) is removed on its own, and we count the current 300+ courses (1,467, all reachable before removal) that can no longer be reached: `upper_level_blocked`, how many of those list it directly (`upper_level_blocked_direct`), and how many subjects they span (`upper_level_subjects_blocked`). Retired codes count as always available, so they are not removed (NA). RQ2 runs the same analysis for Science courses only; this is the all-subject version.
+7. **Upper-level removal impact** (all subjects). Each course's requirement is rebuilt as AND/OR clauses with the shared helper `R/01_requirements.R`: a required course must be taken, a "one of" group needs one of its courses, a "two of" group needs two, and an "either (a) or (b)" requirement needs every course of at least one of its branches. Each current course with dependents (537) is removed on its own, and we count the current 300+ courses (1,467, all reachable before removal) that can no longer be reached: `upper_level_blocked`, how many of those list it directly (`upper_level_blocked_direct`), and how many subjects they span (`upper_level_subjects_blocked`). Retired codes count as always available, so they are not removed (NA). RQ2 runs the same analysis for Science courses only; this is the all-subject version.
 8. **Department structure** for the 46 subjects with 10 or more courses, using each subject's induced prerequisite subgraph: internal edges, density, average path length over reachable pairs, share of ordered pairs that are reachable, and longest shortest path.
 
 The edge table has a `weight` column (1 / `n_alternatives`), and igraph uses an attribute with that name automatically when `weights` is not given. Every measure that should count steps passes `weights = NA` so that does not happen.
@@ -50,11 +50,11 @@ The top 20 are in `output/tables/rq1_top20_courses.csv`.
 |---|---|---:|---:|---:|---:|---:|
 | 1 | MATH 100 | 257 | 1 | 2 | 0 | 1 |
 | 2 | MATH 101 | 160 | 0 | 0 | 0 | 0 |
-| 3 | ECON 101 | 83 | 30 | 37 | 24 | 2 |
+| 3 | ECON 101 | 83 | 30 | 39 | 26 | 3 |
 | 4 | MATH 116 | 238 | 0 | 0 | 0 | 0 |
 | 5 | MGMT 100 | 106 | 4 | 4 | 4 | 1 |
 | 6 | SOCI 111 | 54 | 41 | 35 | 30 | 2 |
-| 7 | ECON 102 | 79 | 27 | 32 | 21 | 2 |
+| 7 | ECON 102 | 79 | 27 | 34 | 23 | 3 |
 | 8 | MATH 103 | 152 | 0 | 0 | 0 | 0 |
 | 9 | COMM 101 | 102 | 0 | 0 | 0 | 0 |
 | 10 | PSYO 111 | 100 | 4 | 14 | 3 | 1 |
@@ -70,7 +70,7 @@ The top 20 are in `output/tables/rq1_top20_courses.csv`.
 | 20 | PHYS 121 | 60 | 0 | 0 | 0 | 0 |
 
 - **Reach is not blocking.** MATH 100 reaches 257 courses, more than any other top-20 course, but removing it blocks only 2 upper-level courses (BIOL 306 and BIOL 402). MATH 101, MATH 103, MATH 116, COMM 101, CHEM 123, GEOG 129 and PHYS 121 block none. Across the 537 current courses with dependents, the Spearman correlation between downstream reach and upper-level courses blocked is 0.28.
-- **Courses that are required outright do block.** ECON 101 blocks 37 upper-level courses (24 directly; ECON 33, COMM 4), SOCI 111 blocks 35 (30 directly; SOCI 34, HIST 1) and ECON 102 blocks 32 (21 directly; ECON 29, COMM 3). ANTH 100 blocks 19, all of them directly.
+- **Courses that are required outright do block.** ECON 101 blocks 39 upper-level courses (26 directly; ECON 34, COMM 4, PHIL 1), SOCI 111 blocks 35 (30 directly; SOCI 34, HIST 1) and ECON 102 blocks 34 (23 directly; ECON 30, COMM 3, PHIL 1). ANTH 100 blocks 19, all of them directly.
 - **The largest blockers are first-year engineering courses.** APSC 172 blocks 96 upper-level courses (ENGR 86, MANF 6, CMPE 4) and APSC 173 blocks 69, none of them directly. APSC 172 is required by APSC 173, APSC 178, APSC 181 and APSC 254, and the loss cascades through required chains into the upper years. 11 of the 16 courses that block 21 or more are APSC courses; only APSC 172 and APSC 173 are in the composite top 20 (APSC 180 blocks 59 at #31, APSC 181 blocks 43 at #74).
 - **Most courses with dependents block something.** 327 of the 537 courses block at least one upper-level course; the other 210 block none.
 - **Consistent with RQ2.** For Science courses whose blocked courses are all Science, the all-subject counts match RQ2: BIOL 116 blocks 30 and MATH 200 blocks 22 (MATH 8, PHYS 8, STAT 4, ASTR 1, COSC 1).
@@ -133,7 +133,7 @@ The top 20 are in `output/tables/rq1_top20_courses.csv`.
 - Retired codes stay in the network because later courses cite them. One appears in the top 20: CHEM 113 (#15), accepted as one option in the prerequisites of 14 courses.
 - Department subgraphs leave out cross-department prerequisites, such as MATH courses required by PHYS.
 - Standing, permission, credit-count, grade, offering-schedule and program-restriction conditions are not represented as edges, so upper-level blocking counts are a lower bound.
-- The removal analysis takes out one course at a time. The edge table does not say which one-of options belong together: options with different `n_alternatives` are different groups, and several groups of the same size on one course are separated by the order the calendar wording cites them in. All "either (a) or (b)" edges of a course form one "at least one of" clause, since the data does not say which branch an edge is in.
+- The removal analysis takes out one course at a time. The edge table does not say which one-of options belong together: options with different `n_alternatives` are different groups, and several groups of the same size on one course are separated by the order the calendar wording cites them in. The edge table does not say which "either (a) or (b)" branch an edge is in either, so branches are read from the calendar wording too. A branch that names no course (credits, standing, permission or a high-school course, as in "6 credits of HIST; or HIST 116") is not counted as a route, so for the 82 courses with such a branch the named courses are treated as needed and blocking can be overstated.
 - All measures describe the calendar network, not actual enrolment or course difficulty.
 
 ## Files
