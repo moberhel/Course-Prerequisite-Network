@@ -55,12 +55,22 @@ expect_warning <- function(expr, pattern) {
 # edges: data.frame(source, target, requirement, n_alternatives, in_every_path);
 # type defaults to "prereq".
 # text: optional calendar wording, as c(<course> = "<prereq_text>").
-toy <- function(courses, edges, retired = character(0), text = NULL) {
+# overrides: optional hand-written requirements, built with override().
+toy <- function(courses, edges, retired = character(0), text = NULL, overrides = NULL) {
   nodes <- data.frame(course = courses, stringsAsFactors = FALSE)
   nodes$in_current_calendar <- !(courses %in% retired)
   if (!is.null(text)) nodes$prereq_text <- unname(text[courses])
   if (is.null(edges$type)) edges$type <- "prereq"
-  list(nodes = nodes, edges = edges)
+  data <- list(nodes = nodes, edges = edges)
+  if (!is.null(overrides)) data$requirement_overrides <- overrides
+  data
+}
+
+# Rows of the override table for one group: need k of `source`, in `branch`
+# (NA = needed on every route).
+override <- function(course, source, branch = NA, group = 1, k = 1) {
+  data.frame(course = course, branch = branch, group = group, k = k, source = source,
+             stringsAsFactors = FALSE)
 }
 
 edge <- function(source, target, requirement = "required", n_alternatives = 1,
@@ -271,6 +281,91 @@ test("a course with only either/or branches is not available from the start", {
   expect_equal(reachable_courses(req)[["TTT 300"]], TRUE)
 })
 
+# --- Hand-written overrides --------------------------------------------------
+
+# TTT 300 as the edge table records it: AAA 101 required, one of BBB 101, BBB 102.
+# The wording is really "(a) AAA 101 and one of BBB 101, BBB 102 or (b) one of
+# AAA 101, BBB 101, BBB 102": AAA 101 has two roles, which one edge cannot hold.
+two_roles <- function(overrides) {
+  toy(c("AAA 101", "BBB 101", "BBB 102", "TTT 300"),
+      rbind(edge("AAA 101", "TTT 300"),
+            edge(c("BBB 101", "BBB 102"), "TTT 300", "one_of", 2)),
+      overrides = overrides)
+}
+two_roles_override <- rbind(
+  override("TTT 300", "AAA 101", branch = "a", group = 1),
+  override("TTT 300", c("BBB 101", "BBB 102"), branch = "a", group = 2),
+  override("TTT 300", c("AAA 101", "BBB 101", "BBB 102"), branch = "b", group = 1)
+)
+
+test("override: a course's requirement is taken from the override table", {
+  req <- build_requirement_clauses(two_roles(two_roles_override))
+  expect_equal(course_clauses(req, "TTT 300"), list())
+  expect_equal(course_branches(req, "TTT 300"), list(
+    list(clause("AAA 101"), clause(c("BBB 101", "BBB 102"))),
+    list(clause(c("AAA 101", "BBB 101", "BBB 102")))
+  ))
+})
+
+test("override: rows without a branch are needed on every route, with their k", {
+  d <- toy(c("AAA 101", "BBB 101", "BBB 102", "BBB 103", "TTT 300"),
+           edge(c("AAA 101", "BBB 101", "BBB 102", "BBB 103"), "TTT 300"),
+           overrides = rbind(
+             override("TTT 300", "AAA 101", group = 1),
+             override("TTT 300", c("BBB 101", "BBB 102", "BBB 103"), group = 2, k = 2)))
+  req <- build_requirement_clauses(d)
+  expect_equal(course_clauses(req, "TTT 300"),
+               list(clause("AAA 101"), clause(c("BBB 101", "BBB 102", "BBB 103"), 2L)))
+  expect_equal(course_branches(req, "TTT 300"), list())
+})
+
+test("override: other courses are still read from the edge table", {
+  d <- toy(c("AAA 101", "BBB 101", "BBB 102", "TTT 300", "UUU 400"),
+           rbind(edge("AAA 101", "TTT 300"),
+                 edge(c("BBB 101", "BBB 102"), "TTT 300", "one_of", 2),
+                 edge("TTT 300", "UUU 400")),
+           overrides = two_roles_override)
+  req <- build_requirement_clauses(d)
+  expect_equal(course_clauses(req, "UUU 400"), list(clause("TTT 300")))
+})
+
+test("override: an overridden course is not parsed, so it cannot warn", {
+  # Branch-only edges with no wording would normally fall back with a warning.
+  d <- toy(c("AAA 101", "BBB 101", "TTT 300"),
+           edge(c("AAA 101", "BBB 101"), "TTT 300", in_every_path = FALSE),
+           overrides = rbind(override("TTT 300", "AAA 101", branch = "a"),
+                             override("TTT 300", "BBB 101", branch = "b")))
+  warned <- character(0)
+  req <- withCallingHandlers(build_requirement_clauses(d), warning = function(w) {
+    warned <<- c(warned, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  expect_equal(warned, character(0))
+  expect_equal(course_branches(req, "TTT 300"),
+               list(list(clause("AAA 101")), list(clause("BBB 101"))))
+})
+
+test("override: must name exactly the course's prerequisite edges", {
+  missing_one <- two_roles_override[two_roles_override$source != "BBB 102", ]
+  expect_error(build_requirement_clauses(two_roles(missing_one)), "TTT 300.*BBB 102")
+  d <- two_roles(rbind(two_roles_override, override("TTT 300", "CCC 101", branch = "b", group = 2)))
+  d$nodes <- rbind(d$nodes, data.frame(course = "CCC 101", in_current_calendar = TRUE))
+  expect_error(build_requirement_clauses(d), "TTT 300.*CCC 101")
+})
+
+test("override: unknown course and impossible k are rejected", {
+  unknown <- rbind(two_roles_override, override("ZZZ 999", "AAA 101"))
+  expect_error(build_requirement_clauses(two_roles(unknown)), "ZZZ 999")
+  too_many <- two_roles_override
+  too_many$k[too_many$branch == "b"] <- 4
+  expect_error(build_requirement_clauses(two_roles(too_many)), "TTT 300")
+  mixed <- two_roles_override
+  mixed$k[mixed$branch == "b"] <- c(1, 2, 1)
+  expect_error(build_requirement_clauses(two_roles(mixed)), "TTT 300")
+  no_branch <- override("TTT 300", c("AAA 101", "BBB 101", "BBB 102"), k = 4)
+  expect_error(build_requirement_clauses(two_roles(no_branch)), "TTT 300")
+})
+
 test("courses with no prerequisites have no clauses and start available", {
   d <- toy(c("A", "B"), edge("A", "B"))
   req <- build_requirement_clauses(d)
@@ -329,6 +424,14 @@ test("either/or with a shared required course still blocks on it", {
   expect_equal(blocked_by(d, "XXX 101"), "TTT 300")
   expect_equal(blocked_by(d, "AAA 101"), character(0))
   expect_equal(blocked_by(d, c("AAA 101", "BBB 101")), "TTT 300")
+})
+
+test("override: removal follows the overridden requirement", {
+  d <- two_roles(two_roles_override)
+  expect_equal(blocked_by(two_roles(NULL), "AAA 101"), "TTT 300")   # as the edges read
+  expect_equal(blocked_by(d, "AAA 101"), character(0))              # branch (b) still open
+  expect_equal(blocked_by(d, c("AAA 101", "BBB 101")), character(0))
+  expect_equal(blocked_by(d, c("AAA 101", "BBB 101", "BBB 102")), "TTT 300")
 })
 
 test("either/or: removal cascades through a broken branch", {
@@ -463,6 +566,27 @@ test("real network: CRWR 380 needs two courses from one of its two lists", {
   expect_equal(course_branches(req, "CRWR 380"), list(
     list(clause(c("CRWR 205", shared), 2L)),
     list(clause(c("CRWR 210", shared), 2L))
+  ))
+})
+
+test("real network: COSC 310 is (a) COSC 210 and one of COSC 222/223, or (b) any one of the three", {
+  expect_equal(course_clauses(req, "COSC 310"), list())
+  expect_equal(course_branches(req, "COSC 310"), list(
+    list(clause("COSC 210"), clause(c("COSC 222", "COSC 223"))),
+    list(clause(c("COSC 210", "COSC 222", "COSC 223")))
+  ))
+  stopifnot(!removal_impact(req, "COSC 210", baseline)[["COSC 310"]])
+  gone <- baseline & !reachable_courses(req, removed = c("COSC 210", "COSC 222", "COSC 223"))
+  stopifnot(gone[["COSC 310"]])
+})
+
+test("real network: EESC 301 branch (c) needs one of BIOL 116, BIOL 125, not both", {
+  expect_equal(course_clauses(req, "EESC 301"), list())
+  expect_equal(course_branches(req, "EESC 301"), list(
+    list(clause(c("EESC 222", "EESC 204", "CHEM 211"), 2L)),
+    list(clause("BIOL 116"), clause("BIOL 125")),
+    list(clause(c("CHEM 113", "CHEM 123")), clause(c("BIOL 116", "BIOL 125"))),
+    list(clause(c("ENGR 341", "ENGR 342")))
   ))
 })
 

@@ -90,7 +90,15 @@ build_requirement_clauses <- function(course_data) {
   unsplit <- character(0)      # equal-size option groups could not be separated
   unbranched <- character(0)   # either/or branches could not be separated
 
+  overrides <- checked_overrides(course_data$requirement_overrides, ids, pre)
+
   for (t in unique(pre$target)) {
+    if (t %in% overrides$course) {
+      written <- override_requirement(overrides[overrides$course == t, ])
+      clauses[[t]] <- written$clauses
+      branches[[t]] <- written$branches
+      next
+    }
     parsed <- course_requirement(pre[pre$target == t, ], prereq_text[[t]])
     clauses[[t]] <- parsed$clauses
     branches[[t]] <- parsed$branches
@@ -200,6 +208,50 @@ removal_impact <- function(req, removed, baseline = reachable_courses(req)) {
 }
 
 # --- Internal helpers --------------------------------------------------------
+
+# Validate the hand-written override table (course_data$requirement_overrides;
+# NULL or no rows means none). An override replaces the whole requirement of its
+# course, so it must name exactly the courses of that course's prerequisite
+# edges: the graph and the removal search still follow the edges.
+checked_overrides <- function(overrides, ids, pre) {
+  if (is.null(overrides) || nrow(overrides) == 0) return(data.frame(course = character(0)))
+  unknown <- setdiff(c(overrides$course, overrides$source), ids)
+  if (length(unknown) > 0) {
+    stop(sprintf("Requirement overrides name unknown course(s): %s",
+                 paste(unknown, collapse = ", ")))
+  }
+  for (t in unique(overrides$course)) {
+    rows <- overrides[overrides$course == t, ]
+    edge_sources <- pre$source[pre$target == t]
+    not_written <- setdiff(edge_sources, rows$source)
+    no_edge <- setdiff(rows$source, edge_sources)
+    if (length(not_written) > 0 || length(no_edge) > 0) {
+      stop(sprintf(
+        "Requirement override for %s must name exactly its prerequisite edges (missing: %s; no such edge: %s)",
+        t, paste(c(not_written, "-")[seq_len(max(1, length(not_written)))], collapse = ", "),
+        paste(c(no_edge, "-")[seq_len(max(1, length(no_edge)))], collapse = ", ")))
+    }
+    in_group <- paste(ifelse(is.na(rows$branch), "", rows$branch), rows$group)
+    for (g in split(rows, in_group)) {
+      if (length(unique(g$k)) != 1 || g$k[1] < 1 || g$k[1] > nrow(g)) {
+        stop(sprintf("Requirement override for %s: group %s needs one k between 1 and its %d course(s)",
+                     t, g$group[1], nrow(g)))
+      }
+    }
+  }
+  overrides
+}
+
+# Requirement of one course from its override rows: rows with no branch are
+# clauses needed on every route, the rest form one branch per label.
+override_requirement <- function(rows) {
+  as_clauses <- function(r) {
+    unname(lapply(split(r, r$group), function(g) list(sources = g$source, k = as.integer(g$k[1]))))
+  }
+  in_branch <- rows[!is.na(rows$branch), ]
+  list(clauses = as_clauses(rows[is.na(rows$branch), ]),
+       branches = unname(lapply(split(in_branch, in_branch$branch), as_clauses)))
+}
 
 # Requirement of one course from its prerequisite edges `e` and its wording.
 #
