@@ -32,9 +32,10 @@
 #     permission of the instructor", a high-school course) is not counted as a
 #     route. If only one branch names courses, those courses are simply
 #     required. For these courses blocking is overstated, not a lower bound.
-#   * An edge has one role per course. EESC 301 cites BIOL 116 and BIOL 125 as
-#     "all of" in branch (b) and "one of" in branch (c); the edge table records
-#     them as required, so branch (c) is modelled as needing both.
+#   * An edge has one role per course, so the edge table cannot express a
+#     prerequisite that is required in one branch and an option in another
+#     (COSC 310, EESC 301). Those requirements are written out by hand in
+#     Data/ubco_requirement_overrides.csv and used in place of the edges.
 #   * Retired codes (not in the current calendar) are treated as always
 #     available; they have no recorded requirements of their own.
 #
@@ -52,7 +53,8 @@
 #
 # Only prerequisite edges are used (co-requisites and "recommended" links are
 # not access barriers). nodes$prereq_text is used to separate equal-size option
-# groups and either/or branches (see the caveats above).
+# groups and either/or branches, and course_data$requirement_overrides replaces
+# the requirement of the courses it lists (see the caveats above).
 #
 # Returns a list of class "requirement_clauses" with:
 #   courses:          every course code, in course_data$nodes order
