@@ -55,6 +55,7 @@
 "EESC 322","EESC",300,"Advanced Petrology",5,3,3,NA
 "EESC 360","EESC",300,"Geologic Resources",5,3,3,NA
 "COSC 360","COSC",300,"Web Programming",12,8,2,"third"
+"COSC 444","COSC",400,"Computer Vision",15,8,2,NA
 "COSC 310","COSC",300,"Software Engineering",14,7,2,"third"
 "COSC 329","COSC",300,"Learning Analytics",19,7,2,NA
 "COSC 335","COSC",300,"Introduction to Medical Imaging and Imaging Informatics",15,7,2,NA
@@ -101,7 +102,7 @@
 "COSC 416","COSC",400,"Special Topics in Databases",12,8,1,"third"
 "COSC 431","COSC",400,"Special Topics in Databases, Lecture Format",12,8,1,"third"
 "COSC 432","COSC",400,"Special Topics in Databases, Lecture and Laboratory Format",12,8,1,"third"
-"COSC 444","COSC",400,"Computer Vision",15,8,1,NA
+"COSC 344","COSC",300,"Image Processing and Applications",14,7,1,NA
 "COSC 407","COSC",400,"Introduction to Parallel Computing",12,7,1,NA
 "COSC 441","COSC",400,"Advanced Human Computer Interaction",12,7,1,"fourth"
 "BIOC 495","BIOC",400,"Biotechnology Laboratory II: Gene Expression",17,6,1,NA
@@ -146,7 +147,6 @@
 "EESC 451","EESC",400,"Honours Thesis Part II",1,1,1,NA
 "PHYS 451","PHYS",400,"Honours Thesis Part II",1,1,1,NA
 "COSC 304","COSC",300,"Introduction to Databases",11,7,0,"third"
-"COSC 344","COSC",300,"Image Processing and Applications",14,7,0,NA
 "BIOC 310","BIOC",300,"Plant Chemistry",16,6,0,NA
 "BIOC 407","BIOC",400,"The Biochemical Basis of Disease",12,6,0,NA
 "BIOC 494","BIOC",400,"Biotechnology Laboratory I: DNA Manipulation",14,6,0,NA

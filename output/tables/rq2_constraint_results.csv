@@ -1,5 +1,5 @@
 "course","subject","level","title","in_degree","out_degree","betweenness_full","betweenness_full_norm","betweenness_sci","betweenness_sci_norm","reach_sci_upper","blocked_sci_upper","blocked_sci_upper_direct","blocked_all","subjects_affected","constraint_rank_score","constraint_rank"
-"COSC 121","COSC",100,"Computer Programming II",3,7,148.344322344322,3.56634649684876e-05,98.010989010989,0.000758364198475619,28,19,1,23,1,11.6666666666667,1
+"COSC 121","COSC",100,"Computer Programming II",3,7,148.344322344322,3.56634649684876e-05,98.010989010989,0.000758364198475619,28,21,1,25,1,11.6666666666667,1
 "MATH 221","MATH",200,"Matrix Algebra",2,16,77.3333333333333,1.85917100206112e-05,77.3333333333333,0.000598369957701434,21,16,11,17,5,15.5,2
 "COSC 221","COSC",200,"Discrete Structures in Computing",4,9,132.865934065934,3.1942304971183e-05,57.3659340659341,0.000443871356127624,33,9,6,9,1,16,3
 "MATH 100","MATH",100,"Differential Calculus with Applications to Physical Sciences and Engineering",2,27,208.494505494505,5.01241731083349e-05,140.077838827839,0.00108385823915072,137,2,0,3,1,16.1666666666667,4
