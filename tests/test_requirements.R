@@ -38,12 +38,27 @@ expect_error <- function(expr, pattern) {
   if (!grepl(pattern, msg)) stop(sprintf("error '%s' did not match '%s'", msg, pattern))
 }
 
+expect_warning <- function(expr, pattern) {
+  msg <- NULL
+  value <- withCallingHandlers(expr, warning = function(w) {
+    msg <<- c(msg, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  if (is.null(msg)) stop("expected a warning, none was raised")
+  if (!any(grepl(pattern, msg))) {
+    stop(sprintf("warning '%s' did not match '%s'", paste(msg, collapse = "; "), pattern))
+  }
+  invisible(value)
+}
+
 # Hand-built course data with the columns the helper reads.
 # edges: data.frame(source, target, requirement, n_alternatives, in_every_path);
 # type defaults to "prereq".
-toy <- function(courses, edges, retired = character(0)) {
+# text: optional calendar wording, as c(<course> = "<prereq_text>").
+toy <- function(courses, edges, retired = character(0), text = NULL) {
   nodes <- data.frame(course = courses, stringsAsFactors = FALSE)
   nodes$in_current_calendar <- !(courses %in% retired)
+  if (!is.null(text)) nodes$prereq_text <- unname(text[courses])
   if (is.null(edges$type)) edges$type <- "prereq"
   list(nodes = nodes, edges = edges)
 }
@@ -77,6 +92,61 @@ test("clauses: required, one-of group, two-of group, either/or", {
   expect_equal(cl[[4]], list(sources = c("G", "H"), k = 1L))
 })
 
+# T needs one of the two AAA courses AND one of the two BBB courses. Both groups
+# have n_alternatives = 2, so only the calendar wording tells them apart.
+two_pairs <- function(text) {
+  toy(c("AAA 101", "AAA 102", "BBB 101", "BBB 102", "TTT 300"),
+      edge(c("AAA 101", "AAA 102", "BBB 101", "BBB 102"), "TTT 300", "one_of", 2),
+      text = text)
+}
+
+test("equal-size one-of groups are separated by the calendar wording", {
+  d <- two_pairs(c("TTT 300" = "One of AAA 101, AAA 102 and one of BBB 102, BBB 101."))
+  cl <- course_clauses(build_requirement_clauses(d), "TTT 300")
+  expect_equal(cl, list(list(sources = c("AAA 101", "AAA 102"), k = 1L),
+                        list(sources = c("BBB 102", "BBB 101"), k = 1L)))
+})
+
+test("a bare number in the wording takes the subject before it", {
+  d <- two_pairs(c("TTT 300" = "AAA 101 or 102; BBB 101 or 102; third-year standing."))
+  cl <- course_clauses(build_requirement_clauses(d), "TTT 300")
+  expect_equal(cl, list(list(sources = c("AAA 101", "AAA 102"), k = 1L),
+                        list(sources = c("BBB 101", "BBB 102"), k = 1L)))
+})
+
+test("equal-size two-of groups are separated too", {
+  d <- toy(c("AAA 101", "AAA 102", "BBB 101", "BBB 102", "TTT 300"),
+           edge(c("AAA 101", "AAA 102", "BBB 101", "BBB 102"), "TTT 300", "two_of", 2),
+           text = c("TTT 300" = "Two of AAA 101, AAA 102 and two of BBB 101, BBB 102."))
+  cl <- course_clauses(build_requirement_clauses(d), "TTT 300")
+  expect_equal(cl, list(list(sources = c("AAA 101", "AAA 102"), k = 2L),
+                        list(sources = c("BBB 101", "BBB 102"), k = 2L)))
+})
+
+test("wording that misses a course: warn and keep the groups merged", {
+  d <- two_pairs(c("TTT 300" = "One of AAA 101, AAA 102 and one other course."))
+  req <- expect_warning(build_requirement_clauses(d), "TTT 300")
+  expect_equal(course_clauses(req, "TTT 300"),
+               list(list(sources = c("AAA 101", "AAA 102", "BBB 101", "BBB 102"), k = 1L)))
+})
+
+test("no calendar wording at all: warn and keep the groups merged", {
+  d <- two_pairs(NULL)
+  req <- expect_warning(build_requirement_clauses(d), "TTT 300")
+  expect_equal(length(course_clauses(req, "TTT 300")), 1L)
+})
+
+test("a group split by another course in the wording: warn and keep merged", {
+  # The wording lists AAA 101, BBB 101, AAA 102, BBB 102, so cutting it into
+  # pairs would give (AAA 101, BBB 101): the required CCC 101 sits inside a pair.
+  d <- toy(c("AAA 101", "AAA 102", "BBB 101", "BBB 102", "CCC 101", "TTT 300"),
+           rbind(edge(c("AAA 101", "AAA 102", "BBB 101", "BBB 102"), "TTT 300", "one_of", 2),
+                 edge("CCC 101", "TTT 300")),
+           text = c("TTT 300" = "AAA 101 with CCC 101 or AAA 102, and BBB 101 or BBB 102."))
+  req <- expect_warning(build_requirement_clauses(d), "TTT 300")
+  expect_equal(length(course_clauses(req, "TTT 300")), 2L)
+})
+
 test("courses with no prerequisites have no clauses and start available", {
   d <- toy(c("A", "B"), edge("A", "B"))
   req <- build_requirement_clauses(d)
@@ -103,6 +173,13 @@ test("one-of with an alternative does not block", {
   d <- toy(c("A", "B", "C"), edge(c("A", "B"), "C", "one_of", 2))
   expect_equal(blocked_by(d, "A"), character(0))
   expect_equal(blocked_by(d, c("A", "B")), "C")
+})
+
+test("equal-size one-of groups: losing one whole group blocks", {
+  d <- two_pairs(c("TTT 300" = "One of AAA 101, AAA 102 and one of BBB 101, BBB 102."))
+  expect_equal(blocked_by(d, "AAA 101"), character(0))
+  expect_equal(blocked_by(d, c("AAA 101", "BBB 101")), character(0))
+  expect_equal(blocked_by(d, c("AAA 101", "AAA 102")), "TTT 300")
 })
 
 test("two-of needs two", {
@@ -200,6 +277,32 @@ test("real network: MATH 200 is a required prerequisite of MATH 317", {
   cl <- course_clauses(req, "MATH 317")
   stopifnot(any(vapply(cl, function(c) identical(c$sources, "MATH 200"), logical(1))))
   stopifnot("MATH 317" %in% names(which(removal_impact(req, "MATH 200", baseline))))
+})
+
+test("real network: no course falls back to merged equal-size groups", {
+  warned <- character(0)
+  withCallingHandlers(build_requirement_clauses(d), warning = function(w) {
+    warned <<- c(warned, conditionMessage(w))
+    invokeRestart("muffleWarning")
+  })
+  expect_equal(warned, character(0))
+})
+
+test("real network: COSC 344 needs one course from each of its three pairs", {
+  expect_equal(course_clauses(req, "COSC 344"), list(
+    list(sources = c("COSC 210", "COSC 222"), k = 1L),
+    list(sources = c("MATH 200", "APSC 248"), k = 1L),
+    list(sources = c("MATH 221", "APSC 179"), k = 1L)
+  ))
+  blocked <- baseline & !reachable_courses(req, removed = c("MATH 221", "APSC 179"))
+  stopifnot(blocked[["COSC 344"]])
+})
+
+test("real network: CHEM 319 pairs are read from 'CHEM 113 or 123; PHYS 121 or 122'", {
+  expect_equal(course_clauses(req, "CHEM 319"), list(
+    list(sources = c("CHEM 113", "CHEM 123"), k = 1L),
+    list(sources = c("PHYS 121", "PHYS 122"), k = 1L)
+  ))
 })
 
 cat(sprintf("\n%d failed\n", failures))

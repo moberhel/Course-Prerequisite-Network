@@ -5,7 +5,7 @@
 # functions rebuild each course's requirement as a set of clauses that must ALL
 # hold (AND), where each clause needs at least k of its source courses (OR):
 #   - required edge (in every path)      -> need that course        (k = 1, 1 source)
-#   - one_of group (same n_alternatives) -> need >= 1 of the group  (k = 1)
+#   - one_of group                       -> need >= 1 of the group  (k = 1)
 #   - two_of group                       -> need >= 2 of the group  (k = 2)
 #   - edges that belong to only some whole-requirement alternatives
 #     ("either (a) ... or (b) ...")      -> need >= 1 of them       (k = 1)
@@ -13,9 +13,13 @@
 # Caveats:
 #   * Standing, permission, credit-count and program restrictions are NOT
 #     modelled (they cannot be expressed as edges), so blocking is a lower bound.
-#   * The edge table does not say which one-of options belong together; groups
-#     are inferred from n_alternatives, so two groups of equal size on one course
-#     are merged (slightly understates blocking).
+#   * The edge table does not say which one-of options belong together. Options
+#     with different n_alternatives are different groups. When a course has
+#     several groups of the same size ("one of A, B and one of C, D": four edges
+#     with n_alternatives = 2), they are separated by the order the calendar
+#     wording (nodes$prereq_text) cites the courses in. If the wording cannot be
+#     used, the groups stay merged and a warning names the course; no course in
+#     the current data needs that fallback.
 #   * The edge table does not say which "either (a) or (b)" branch an edge is in,
 #     so all branch-only edges of a course form one "at least one of" clause.
 #   * Retired codes (not in the current calendar) are treated as always
@@ -33,7 +37,8 @@
 # Build the clause representation from load_course_data() output.
 #
 # Only prerequisite edges are used (co-requisites and "recommended" links are
-# not access barriers).
+# not access barriers). nodes$prereq_text is used to separate equal-size option
+# groups (see the caveats above).
 #
 # Returns a list of class "requirement_clauses" with:
 #   courses:          every course code, in course_data$nodes order
@@ -58,8 +63,12 @@ build_requirement_clauses <- function(course_data) {
                  paste(head(missing, 10), collapse = ", ")))
   }
 
+  prereq_text <- if (is.null(nodes$prereq_text)) rep(NA_character_, n) else nodes$prereq_text
+  names(prereq_text) <- ids
+
   clause_idx <- rep(list(list()), n)
   names(clause_idx) <- ids
+  unsplit <- character(0)   # courses whose equal-size groups could not be separated
 
   for (t in unique(pre$target)) {
     e <- pre[pre$target == t, ]
@@ -71,15 +80,36 @@ build_requirement_clauses <- function(course_data) {
     for (rq in c("one_of", "two_of")) {
       sub <- core[core$requirement == rq, ]
       if (nrow(sub) == 0) next
-      for (grp in split(sub, sub$n_alternatives)) {
-        src <- unname(idx[grp$source])
-        k <- if (rq == "two_of") 2L else 1L
-        cl[[length(cl) + 1]] <- list(src = src, k = min(k, length(src)))
+      k <- if (rq == "two_of") 2L else 1L
+      for (same_size in split(sub, sub$n_alternatives)) {
+        size <- same_size$n_alternatives[1]
+        groups <- list(same_size$source)
+        if (nrow(same_size) > size) {
+          # More edges than one group holds: several groups of this size.
+          by_text <- split_option_groups(same_size$source, size, prereq_text[[t]])
+          if (is.null(by_text)) {
+            unsplit <- c(unsplit, t)
+          } else {
+            groups <- by_text
+          }
+        }
+        for (g in groups) {
+          src <- unname(idx[g])
+          cl[[length(cl) + 1]] <- list(src = src, k = min(k, length(src)))
+        }
       }
     }
     if (nrow(alt) > 0)
       cl[[length(cl) + 1]] <- list(src = unname(idx[alt$source]), k = 1L)
     clause_idx[[t]] <- cl
+  }
+
+  if (length(unsplit) > 0) {
+    warning(sprintf(
+      paste("Could not separate equal-size option groups from prereq_text for %d",
+            "course(s); each is kept as one merged group (understates blocking): %s"),
+      length(unique(unsplit)), paste(unique(unsplit), collapse = ", ")
+    ), call. = FALSE)
   }
 
   clauses <- lapply(clause_idx, function(cl) {
@@ -156,6 +186,43 @@ removal_impact <- function(req, removed, baseline = reachable_courses(req)) {
 }
 
 # --- Internal helpers --------------------------------------------------------
+
+# Course codes cited in calendar wording, in order of first appearance.
+# A bare number takes the subject before it: "CHEM 113 or 123" cites CHEM 123.
+codes_in_text <- function(text) {
+  if (is.na(text)) return(character(0))
+  tokens <- regmatches(text, gregexpr("[A-Z]{2,4} [0-9]{3}\\b|\\b[0-9]{3}\\b", text))[[1]]
+  codes <- character(0)
+  subject <- NA_character_
+  for (tok in tokens) {
+    if (grepl(" ", tok, fixed = TRUE)) {
+      subject <- sub(" .*", "", tok)
+      codes <- c(codes, tok)
+    } else if (!is.na(subject)) {
+      codes <- c(codes, paste(subject, tok))
+    }
+  }
+  unique(codes)
+}
+
+# Separate the option edges of one course that share n_alternatives = `size`
+# into their real groups, using the order the calendar wording cites them in
+# ("One of A, B and one of C, D" -> (A, B), (C, D)).
+#
+# Returns a list of source-code vectors, or NULL when the wording cannot be
+# trusted: it does not cite every source, the sources do not fill whole groups,
+# or a group would have another cited course in the middle of it.
+split_option_groups <- function(sources, size, text) {
+  cited <- codes_in_text(text)
+  pos <- match(sources, cited)
+  if (anyNA(pos) || length(sources) %% size != 0) return(NULL)
+  ordered <- sources[order(pos)]
+  groups <- unname(split(ordered, ceiling(seq_along(ordered) / size)))
+  for (g in groups) {
+    if (diff(range(match(g, cited))) != size - 1) return(NULL)
+  }
+  groups
+}
 
 removed_index <- function(req, removed) {
   unknown <- setdiff(removed, req$courses)
