@@ -590,5 +590,13 @@ test("real network: EESC 301 branch (c) needs one of BIOL 116, BIOL 125, not bot
   ))
 })
 
+test("real network: EESC 398 needs any one of its twelve listed courses", {
+  expect_equal(course_clauses(req, "EESC 398"), list(clause(c(
+    "APSC 176", "APSC 201", "CORH 203", "ENGL 109", "ENGL 112", "ENGL 113",
+    "ENGL 150", "ENGL 151", "ENGL 153", "ENGL 154", "ENGL 155", "ENGL 156"))))
+  expect_equal(course_branches(req, "EESC 398"), list())
+  stopifnot(!removal_impact(req, "APSC 176", baseline)[["EESC 398"]])
+})
+
 cat(sprintf("\n%d failed\n", failures))
 if (failures > 0) quit(status = 1)
