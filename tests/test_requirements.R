@@ -77,19 +77,17 @@ blocked_by <- function(data, removed) {
 
 # --- Clause construction -----------------------------------------------------
 
-test("clauses: required, one-of group, two-of group, either/or", {
-  d <- toy(c("A", "B", "C", "D", "E", "F", "G", "H", "T"), rbind(
+test("clauses: required, one-of group, two-of group", {
+  d <- toy(c("A", "B", "C", "D", "E", "F", "T"), rbind(
     edge("A", "T"),
     edge(c("B", "C"), "T", "one_of", 2),
-    edge(c("D", "E", "F"), "T", "two_of", 3),
-    edge(c("G", "H"), "T", "one_of", 1, in_every_path = FALSE)
+    edge(c("D", "E", "F"), "T", "two_of", 3)
   ))
   cl <- course_clauses(build_requirement_clauses(d), "T")
-  expect_equal(length(cl), 4L)
+  expect_equal(length(cl), 3L)
   expect_equal(cl[[1]], list(sources = "A", k = 1L))
   expect_equal(cl[[2]], list(sources = c("B", "C"), k = 1L))
   expect_equal(cl[[3]], list(sources = c("D", "E", "F"), k = 2L))
-  expect_equal(cl[[4]], list(sources = c("G", "H"), k = 1L))
 })
 
 # T needs one of the two AAA courses AND one of the two BBB courses. Both groups
@@ -147,6 +145,132 @@ test("a group split by another course in the wording: warn and keep merged", {
   expect_equal(length(course_clauses(req, "TTT 300")), 2L)
 })
 
+# --- Either/or branches ------------------------------------------------------
+
+clause <- function(sources, k = 1L) list(sources = sources, k = k)
+
+# TTT 300 with branch-only edges (in_every_path = FALSE) and the given wording.
+branchy <- function(edges, text) {
+  toy(c(unique(edges$source), "TTT 300"), edges, text = c("TTT 300" = text))
+}
+br <- function(source, requirement = "required", n_alternatives = 1) {
+  edge(source, "TTT 300", requirement, n_alternatives, in_every_path = FALSE)
+}
+
+test("either/or: each lettered branch keeps its own courses", {
+  d <- branchy(br(c("AAA 101", "BBB 101", "BBB 102")),
+               "Either (a) AAA 101 or (b) all of BBB 101, BBB 102.")
+  req <- build_requirement_clauses(d)
+  expect_equal(course_clauses(req, "TTT 300"), list())
+  expect_equal(course_branches(req, "TTT 300"), list(
+    list(clause("AAA 101")),
+    list(clause("BBB 101"), clause("BBB 102"))
+  ))
+})
+
+test("either/or: branches are found in every wording the calendar uses", {
+  wordings <- c(
+    "Either (a) AAA 101 or (b) all of BBB 101, BBB 102.",
+    "Either a) AAA 101 or b) BBB 101 and BBB 102.",
+    "Third-year standing and either (a) AAA 101 (b) all of BBB 101, BBB 102.",
+    "AAA 101 and third-year standing; or BBB 101 and BBB 102.",
+    "AAA 101. Or all of BBB 101, BBB 102.",
+    "AAA 101. or BBB 101 and BBB 102. Third-year standing.",
+    "Either AAA 101, or BBB 101 and BBB 102"
+  )
+  for (w in wordings) {
+    d <- branchy(br(c("AAA 101", "BBB 101", "BBB 102")), w)
+    expect_equal(course_branches(build_requirement_clauses(d), "TTT 300"), list(
+      list(clause("AAA 101")),
+      list(clause("BBB 101"), clause("BBB 102"))
+    ))
+  }
+})
+
+test("either/or: option groups stay inside their branch", {
+  d <- branchy(rbind(br("AAA 101"),
+                     br(c("BBB 101", "BBB 102"), "one_of", 2),
+                     br(c("CCC 101", "CCC 102"), "one_of", 2),
+                     br("DDD 101")),
+               paste("Either (a) AAA 101 and one of BBB 101, BBB 102 and one of",
+                     "CCC 101, CCC 102; or (b) DDD 101."))
+  expect_equal(course_branches(build_requirement_clauses(d), "TTT 300"), list(
+    list(clause("AAA 101"), clause(c("BBB 101", "BBB 102")), clause(c("CCC 101", "CCC 102"))),
+    list(clause("DDD 101"))
+  ))
+})
+
+test("either/or: a course cited in two branches belongs to both", {
+  # AAA 101 is an option of (a) and of (b), so it is not in every path.
+  d <- branchy(rbind(br(c("AAA 101", "AAA 102", "AAA 103"), "two_of", 2),
+                     br("BBB 101")),
+               "Either (a) two of AAA 101, AAA 102 or (b) two of AAA 101, AAA 103 or (c) BBB 101.")
+  expect_equal(course_branches(build_requirement_clauses(d), "TTT 300"), list(
+    list(clause(c("AAA 101", "AAA 102"), 2L)),
+    list(clause(c("AAA 101", "AAA 103"), 2L)),
+    list(clause("BBB 101"))
+  ))
+})
+
+test("either/or: options shared by every branch go into each branch", {
+  # CCC 101 and CCC 102 are options in both branches, so the data marks them
+  # in_every_path; they are still options, not courses required outright.
+  d <- branchy(rbind(br(c("AAA 101", "BBB 101"), "two_of", 3),
+                     edge(c("CCC 101", "CCC 102"), "TTT 300", "two_of", 3)),
+               "Either (a) two of AAA 101, CCC 101, CCC 102 or (b) two of BBB 101, CCC 101, CCC 102.")
+  req <- build_requirement_clauses(d)
+  expect_equal(course_clauses(req, "TTT 300"), list())
+  expect_equal(course_branches(req, "TTT 300"), list(
+    list(clause(c("AAA 101", "CCC 101", "CCC 102"), 2L)),
+    list(clause(c("BBB 101", "CCC 101", "CCC 102"), 2L))
+  ))
+})
+
+test("either/or: a requirement outside the branches applies to every branch", {
+  d <- branchy(rbind(br(c("AAA 101", "BBB 101")),
+                     edge(c("CCC 101", "CCC 102"), "TTT 300", "one_of", 2),
+                     edge("DDD 101", "TTT 300")),
+               "DDD 101 and either (a) AAA 101 or (b) BBB 101; and one of CCC 101, CCC 102")
+  req <- build_requirement_clauses(d)
+  expect_equal(course_clauses(req, "TTT 300"),
+               list(clause("DDD 101"), clause(c("CCC 101", "CCC 102"))))
+  expect_equal(course_branches(req, "TTT 300"),
+               list(list(clause("AAA 101")), list(clause("BBB 101"))))
+})
+
+test("either/or: a branch with no courses is not a route, the other is required", {
+  # "6 credits of AAA" cannot be an edge. Only one branch names courses, so its
+  # courses are simply required.
+  d <- branchy(br(c("AAA 101", "AAA 102")),
+               "6 credits of AAA; or all of AAA 101, AAA 102 and third-year standing.")
+  req <- build_requirement_clauses(d)
+  expect_equal(course_clauses(req, "TTT 300"), list(clause("AAA 101"), clause("AAA 102")))
+  expect_equal(course_branches(req, "TTT 300"), list())
+})
+
+test("either/or without usable wording: warn and need at least one branch course", {
+  no_text <- toy(c("AAA 101", "BBB 101", "BBB 102", "TTT 300"),
+                 br(c("AAA 101", "BBB 101", "BBB 102")))
+  uncited <- branchy(br(c("AAA 101", "BBB 101", "BBB 102")),
+                     "Either (a) AAA 101 or (b) BBB 101 and another course.")
+  one_segment <- branchy(br(c("AAA 101", "BBB 101", "BBB 102")),
+                         "AAA 101, BBB 101, BBB 102 in some combination.")
+  for (d in list(no_text, uncited, one_segment)) {
+    req <- expect_warning(build_requirement_clauses(d), "TTT 300")
+    expect_equal(course_clauses(req, "TTT 300"),
+                 list(clause(c("AAA 101", "BBB 101", "BBB 102"))))
+    expect_equal(course_branches(req, "TTT 300"), list())
+  }
+})
+
+test("a course with only either/or branches is not available from the start", {
+  d <- branchy(br(c("AAA 101", "BBB 101", "BBB 102")),
+               "Either (a) AAA 101 or (b) all of BBB 101, BBB 102.")
+  req <- build_requirement_clauses(d)
+  expect_equal(initial_available(req)[["TTT 300"]], FALSE)
+  expect_equal(reachable_courses(req)[["TTT 300"]], TRUE)
+})
+
 test("courses with no prerequisites have no clauses and start available", {
   d <- toy(c("A", "B"), edge("A", "B"))
   req <- build_requirement_clauses(d)
@@ -190,23 +314,33 @@ test("two-of needs two", {
   expect_equal(blocked_by(d2, "A"), "T")
 })
 
-test("either/or branches: losing one branch does not block", {
-  # T: either (A and B) or (C); A, B, C are each only in some branches.
-  d <- toy(c("A", "B", "C", "T"),
-           edge(c("A", "B", "C"), "T", "required", 1, in_every_path = FALSE))
-  expect_equal(blocked_by(d, "A"), character(0))
-  expect_equal(blocked_by(d, "C"), character(0))
-  expect_equal(blocked_by(d, c("A", "B", "C")), "T")
+test("either/or branches: blocked only when every branch is broken", {
+  d <- branchy(br(c("AAA 101", "BBB 101", "BBB 102")),
+               "Either (a) AAA 101 or (b) all of BBB 101, BBB 102.")
+  expect_equal(blocked_by(d, "AAA 101"), character(0))
+  expect_equal(blocked_by(d, c("BBB 101", "BBB 102")), character(0))
+  # One course from each branch: (a) is gone and (b) is incomplete.
+  expect_equal(blocked_by(d, c("AAA 101", "BBB 101")), "TTT 300")
 })
 
 test("either/or with a shared required course still blocks on it", {
-  # T: X and (either A or B)
-  d <- toy(c("X", "A", "B", "T"), rbind(
-    edge("X", "T"),
-    edge(c("A", "B"), "T", "required", 1, in_every_path = FALSE)
-  ))
-  expect_equal(blocked_by(d, "X"), "T")
-  expect_equal(blocked_by(d, "A"), character(0))
+  d <- branchy(rbind(edge("XXX 101", "TTT 300"), br(c("AAA 101", "BBB 101"))),
+               "XXX 101 and either (a) AAA 101 or (b) BBB 101.")
+  expect_equal(blocked_by(d, "XXX 101"), "TTT 300")
+  expect_equal(blocked_by(d, "AAA 101"), character(0))
+  expect_equal(blocked_by(d, c("AAA 101", "BBB 101")), "TTT 300")
+})
+
+test("either/or: removal cascades through a broken branch", {
+  # ROO 100 -> AAA 101 and ROO 100 -> BBB 101; TTT 300 is (a) AAA 101 or
+  # (b) BBB 101 and BBB 102. Removing ROO 100 breaks both branches.
+  d <- toy(c("ROO 100", "AAA 101", "BBB 101", "BBB 102", "TTT 300", "UUU 400"),
+           rbind(edge("ROO 100", c("AAA 101", "BBB 101")),
+                 br(c("AAA 101", "BBB 101", "BBB 102")),
+                 edge("TTT 300", "UUU 400")),
+           text = c("TTT 300" = "Either (a) AAA 101 or (b) all of BBB 101, BBB 102."))
+  expect_equal(blocked_by(d, "ROO 100"), c("AAA 101", "BBB 101", "TTT 300", "UUU 400"))
+  expect_equal(blocked_by(d, "BBB 101"), character(0))
 })
 
 test("chain cascade: removing the root blocks everything downstream", {
@@ -266,7 +400,8 @@ test("real network: every course is reachable in the baseline", {
 })
 
 test("real network: removal_impact matches a full recomputation", {
-  for (course in c("MATH 100", "BIOL 116", "MATH 200", "SOCI 111", "ENGL 112", "COSC 121")) {
+  for (course in c("MATH 100", "BIOL 116", "MATH 200", "SOCI 111", "ENGL 112", "COSC 121",
+                   "BIOL 125", "GEOG 108", "EESC 111", "ECON 101")) {
     full <- baseline & !reachable_courses(req, removed = course)
     full[course] <- FALSE
     expect_equal(removal_impact(req, course, baseline), full)
@@ -279,7 +414,7 @@ test("real network: MATH 200 is a required prerequisite of MATH 317", {
   stopifnot("MATH 317" %in% names(which(removal_impact(req, "MATH 200", baseline))))
 })
 
-test("real network: no course falls back to merged equal-size groups", {
+test("real network: no course needs a fallback (no warnings)", {
   warned <- character(0)
   withCallingHandlers(build_requirement_clauses(d), warning = function(w) {
     warned <<- c(warned, conditionMessage(w))
@@ -302,6 +437,32 @@ test("real network: CHEM 319 pairs are read from 'CHEM 113 or 123; PHYS 121 or 1
   expect_equal(course_clauses(req, "CHEM 319"), list(
     list(sources = c("CHEM 113", "CHEM 123"), k = 1L),
     list(sources = c("PHYS 121", "PHYS 122"), k = 1L)
+  ))
+})
+
+test("real network: BIOL 204 is (a) BIOL 125 or (b) both BIOL 117 and BIOL 122", {
+  expect_equal(course_clauses(req, "BIOL 204"), list())
+  expect_equal(course_branches(req, "BIOL 204"), list(
+    list(clause("BIOL 125")),
+    list(clause("BIOL 117"), clause("BIOL 122"))
+  ))
+  blocked <- baseline & !reachable_courses(req, removed = c("BIOL 125", "BIOL 117"))
+  stopifnot(blocked[["BIOL 204"]])
+})
+
+test("real network: EESC 350 keeps its option pairs inside branch (a)", {
+  expect_equal(course_branches(req, "EESC 350"), list(
+    list(clause("MATH 100"), clause(c("EESC 111", "EESC 121")), clause(c("PHYS 121", "PHYS 122"))),
+    list(clause("ENGR 340"))
+  ))
+})
+
+test("real network: CRWR 380 needs two courses from one of its two lists", {
+  shared <- c("CRWR 216", "CRWR 217", "CRWR 218", "CRWR 219", "CRWR 250", "CRWR 260")
+  expect_equal(course_clauses(req, "CRWR 380"), list())
+  expect_equal(course_branches(req, "CRWR 380"), list(
+    list(clause(c("CRWR 205", shared), 2L)),
+    list(clause(c("CRWR 210", shared), 2L))
   ))
 })
 

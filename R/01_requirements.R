@@ -66,65 +66,51 @@ build_requirement_clauses <- function(course_data) {
   prereq_text <- if (is.null(nodes$prereq_text)) rep(NA_character_, n) else nodes$prereq_text
   names(prereq_text) <- ids
 
-  clause_idx <- rep(list(list()), n)
-  names(clause_idx) <- ids
-  unsplit <- character(0)   # courses whose equal-size groups could not be separated
+  clauses <- rep(list(list()), n)
+  names(clauses) <- ids
+  branches <- clauses
+  unsplit <- character(0)      # equal-size option groups could not be separated
+  unbranched <- character(0)   # either/or branches could not be separated
 
   for (t in unique(pre$target)) {
-    e <- pre[pre$target == t, ]
-    core <- e[e$in_every_path %in% TRUE, ]
-    alt <- e[!(e$in_every_path %in% TRUE), ]
-    cl <- list()
-    req <- core[core$requirement == "required", ]
-    for (s in req$source) cl[[length(cl) + 1]] <- list(src = idx[[s]], k = 1L)
-    for (rq in c("one_of", "two_of")) {
-      sub <- core[core$requirement == rq, ]
-      if (nrow(sub) == 0) next
-      k <- if (rq == "two_of") 2L else 1L
-      for (same_size in split(sub, sub$n_alternatives)) {
-        size <- same_size$n_alternatives[1]
-        groups <- list(same_size$source)
-        if (nrow(same_size) > size) {
-          # More edges than one group holds: several groups of this size.
-          by_text <- split_option_groups(same_size$source, size, prereq_text[[t]])
-          if (is.null(by_text)) {
-            unsplit <- c(unsplit, t)
-          } else {
-            groups <- by_text
-          }
-        }
-        for (g in groups) {
-          src <- unname(idx[g])
-          cl[[length(cl) + 1]] <- list(src = src, k = min(k, length(src)))
-        }
-      }
-    }
-    if (nrow(alt) > 0)
-      cl[[length(cl) + 1]] <- list(src = unname(idx[alt$source]), k = 1L)
-    clause_idx[[t]] <- cl
+    parsed <- course_requirement(pre[pre$target == t, ], prereq_text[[t]])
+    clauses[[t]] <- parsed$clauses
+    branches[[t]] <- parsed$branches
+    if (parsed$unsplit) unsplit <- c(unsplit, t)
+    if (parsed$unbranched) unbranched <- c(unbranched, t)
   }
 
   if (length(unsplit) > 0) {
     warning(sprintf(
       paste("Could not separate equal-size option groups from prereq_text for %d",
             "course(s); each is kept as one merged group (understates blocking): %s"),
-      length(unique(unsplit)), paste(unique(unsplit), collapse = ", ")
+      length(unsplit), paste(unsplit, collapse = ", ")
+    ), call. = FALSE)
+  }
+  if (length(unbranched) > 0) {
+    warning(sprintf(
+      paste("Could not separate either/or branches from prereq_text for %d",
+            "course(s); each needs at least one of its branch courses instead: %s"),
+      length(unbranched), paste(unbranched, collapse = ", ")
     ), call. = FALSE)
   }
 
-  clauses <- lapply(clause_idx, function(cl) {
-    lapply(cl, function(c) list(sources = ids[c$src], k = c$k))
-  })
+  as_index <- function(cl) lapply(cl, function(c) list(src = unname(idx[c$sources]), k = c$k))
+  clause_idx <- lapply(clauses, as_index)
+  branch_idx <- lapply(branches, function(b) lapply(b, as_index))
 
-  # dependents[[i]]: courses whose clauses mention course i (direct successors)
+  # dependents[[i]]: courses whose requirement mentions course i (direct successors)
   dependents <- split(unname(idx[pre$target]), factor(pre$source, levels = ids))
   dependents <- lapply(dependents, unique)
 
   structure(list(
     courses = ids,
     clauses = clauses,
+    branches = branches,
     always_available = setNames(!nodes$in_current_calendar, ids),
+    has_requirement = lengths(clauses) > 0 | lengths(branches) > 0,
     clause_idx = clause_idx,
+    branch_idx = branch_idx,
     dependents = dependents
   ), class = "requirement_clauses")
 }
@@ -137,10 +123,19 @@ course_clauses <- function(req, course) {
   req$clauses[[course]]
 }
 
-# Courses available before any propagation: those with no prerequisite clauses,
-# plus retired codes.
+# Either/or branches of one course: a list of branches, each a list of clauses
+# (same shape as course_clauses()). At least one branch must have every one of
+# its clauses satisfied, on top of the clauses from course_clauses(). An empty
+# list means the course has no either/or choice.
+course_branches <- function(req, course) {
+  if (!course %in% req$courses) stop(sprintf("Unknown course: %s", course))
+  req$branches[[course]]
+}
+
+# Courses available before any propagation: those with no prerequisites, plus
+# retired codes.
 initial_available <- function(req) {
-  lengths(req$clause_idx) == 0 | req$always_available
+  !req$has_requirement | req$always_available
 }
 
 # Courses that can eventually be taken (fixpoint over the clauses).
@@ -155,7 +150,7 @@ reachable_courses <- function(req, available_start = initial_available(req),
   removed_i <- removed_index(req, removed)
   avail <- available_start
   avail[removed_i] <- FALSE
-  todo <- which(lengths(req$clause_idx) > 0 & !req$always_available)
+  todo <- which(req$has_requirement & !req$always_available)
   todo <- setdiff(todo, removed_i)
   propagate_clauses(req, avail, todo)
 }
@@ -171,7 +166,7 @@ reachable_courses <- function(req, available_start = initial_available(req),
 removal_impact <- function(req, removed, baseline = reachable_courses(req)) {
   removed_i <- removed_index(req, removed)
   desc <- setdiff(requirement_descendants(req, removed_i), removed_i)
-  has_clauses <- lengths(req$clause_idx) > 0
+  has_clauses <- req$has_requirement
 
   start <- baseline
   start[c(removed_i, desc)] <- FALSE        # reset everything that could be affected
@@ -186,6 +181,109 @@ removal_impact <- function(req, removed, baseline = reachable_courses(req)) {
 }
 
 # --- Internal helpers --------------------------------------------------------
+
+# Requirement of one course from its prerequisite edges `e` and its wording.
+#
+# Returns list(clauses, branches, unsplit, unbranched): `clauses` must all hold;
+# `branches` is a list of clause lists of which one must hold in full. `unsplit`
+# and `unbranched` are TRUE when the wording could not be used and the merged
+# fallback was applied.
+course_requirement <- function(e, text) {
+  every_path <- e$in_every_path %in% TRUE
+  core <- e[every_path, ]
+  alt <- e[!every_path, ]
+  if (nrow(alt) == 0) {
+    cl <- edge_clauses(core, text)
+    return(list(clauses = cl$clauses, branches = list(),
+                unsplit = cl$unsplit, unbranched = FALSE))
+  }
+
+  segments <- split_branches(text)
+  cited <- lapply(segments, function(seg) intersect(codes_in_text(seg), e$source))
+  if (is.null(segments) || !all(alt$source %in% unlist(cited))) {
+    # Fallback: at least one of the branch courses.
+    cl <- edge_clauses(core, text)
+    return(list(clauses = c(cl$clauses, list(list(sources = alt$source, k = 1L))),
+                branches = list(), unsplit = cl$unsplit, unbranched = TRUE))
+  }
+
+  # An in_every_path course cited inside every branch is an option shared by the
+  # branches ("two of A, C, D or two of B, C, D"), so it belongs in each branch.
+  # One cited in only some branches is just wording that follows the last
+  # branch ("... or (b) B; and one of C, D") and applies to every route.
+  in_all <- Reduce(intersect, cited)
+  shared <- core$source[core$source %in% in_all]
+  in_branch <- c(alt$source, shared)
+
+  unsplit <- FALSE
+  branches <- list()
+  for (i in seq_along(segments)) {
+    members <- e[e$source %in% intersect(cited[[i]], in_branch), ]
+    if (nrow(members) == 0) next   # credits, standing, permission: not a route
+    cl <- edge_clauses(members, segments[i])
+    unsplit <- unsplit || cl$unsplit
+    branches[[length(branches) + 1]] <- cl$clauses
+  }
+
+  cl <- edge_clauses(core[!core$source %in% shared, ], text)
+  clauses <- cl$clauses
+  if (length(branches) == 1) {   # only one branch names courses: no choice left
+    clauses <- c(clauses, branches[[1]])
+    branches <- list()
+  }
+  list(clauses = clauses, branches = branches,
+       unsplit = unsplit || cl$unsplit, unbranched = FALSE)
+}
+
+# Clauses for edges that apply together (a whole course without branches, or one
+# branch): one per required course, then one per one-of and two-of group.
+# `text` is the wording those edges come from; it separates equal-size groups.
+# Returns list(clauses, unsplit); unsplit is TRUE if groups had to stay merged.
+edge_clauses <- function(e, text) {
+  clauses <- lapply(e$source[e$requirement == "required"],
+                    function(s) list(sources = s, k = 1L))
+  unsplit <- FALSE
+  for (rq in c("one_of", "two_of")) {
+    sub <- e[e$requirement == rq, ]
+    if (nrow(sub) == 0) next
+    k <- if (rq == "two_of") 2L else 1L
+    for (same_size in split(sub, sub$n_alternatives)) {
+      size <- same_size$n_alternatives[1]
+      groups <- list(same_size$source)
+      if (nrow(same_size) > size) {
+        # More edges than one group holds: several groups of this size.
+        by_text <- split_option_groups(same_size$source, size, text)
+        if (is.null(by_text)) unsplit <- TRUE else groups <- by_text
+      }
+      for (g in groups) {
+        clauses[[length(clauses) + 1]] <- list(sources = g, k = min(k, length(g)))
+      }
+    }
+  }
+  list(clauses = clauses, unsplit = unsplit)
+}
+
+# Cut calendar wording into its whole-requirement alternatives:
+#   "Either (a) X or (b) Y [or (c) Z]"   lettered, with or without "(" and "or"
+#   "X; or Y"   "X. Or Y"                 sentence-level "or"
+#   "Either X, or Y"                      comma "or", only if nothing else matched
+# Text before the first letter is not part of any branch. Returns the branch
+# texts, or NULL when fewer than two branches are found.
+split_branches <- function(text) {
+  if (is.na(text)) return(NULL)
+  marks <- gregexpr("(?<![A-Za-z])\\(?[a-e]\\)", text, perl = TRUE)[[1]]
+  if (length(marks) >= 2) {
+    found <- gsub("[()]", "", regmatches(text, list(marks))[[1]])
+    if (!identical(found, letters[seq_along(found)])) return(NULL)
+    starts <- as.integer(marks)
+    return(substring(text, starts, c(starts[-1] - 1L, nchar(text))))
+  }
+  for (separator in c("[;.]\\s*[Oo]r\\b", ",\\s*or\\b")) {
+    parts <- strsplit(text, separator, perl = TRUE)[[1]]
+    if (length(parts) >= 2) return(parts)
+  }
+  NULL
+}
 
 # Course codes cited in calendar wording, in order of first appearance.
 # A bare number takes the subject before it: "CHEM 113 or 123" cites CHEM 123.
@@ -251,18 +349,28 @@ requirement_descendants <- function(req, from_i) {
   which(seen)
 }
 
-clause_satisfied <- function(req, t_i, avail) {
-  for (cl in req$clause_idx[[t_i]]) if (sum(avail[cl$src]) < cl$k) return(FALSE)
+clauses_hold <- function(clauses, avail) {
+  for (cl in clauses) if (sum(avail[cl$src]) < cl$k) return(FALSE)
   TRUE
 }
 
-# Repeat until nothing changes: a course in `todo` becomes available once all
-# its clauses are satisfied by the currently available courses.
+# Every always-required clause holds and, if the course has either/or branches,
+# every clause of at least one branch holds.
+requirement_satisfied <- function(req, t_i, avail) {
+  if (!clauses_hold(req$clause_idx[[t_i]], avail)) return(FALSE)
+  branches <- req$branch_idx[[t_i]]
+  if (length(branches) == 0) return(TRUE)
+  for (b in branches) if (clauses_hold(b, avail)) return(TRUE)
+  FALSE
+}
+
+# Repeat until nothing changes: a course in `todo` becomes available once its
+# requirement is satisfied by the currently available courses.
 propagate_clauses <- function(req, avail, todo) {
   repeat {
     changed <- FALSE
     for (t_i in todo) {
-      if (!avail[t_i] && clause_satisfied(req, t_i, avail)) {
+      if (!avail[t_i] && requirement_satisfied(req, t_i, avail)) {
         avail[t_i] <- TRUE
         changed <- TRUE
       }
