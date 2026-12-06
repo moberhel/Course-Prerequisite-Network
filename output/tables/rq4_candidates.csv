@@ -1,0 +1,99 @@
+"course","subject","subject_name","number","level","title","in_current_calendar","prereq_text","coreq_text","standing_required","permission_required","program_restricted","credit_count_required","retired","upper_level","has_alternatives"
+"ASTR 401","ASTR","Astronomy",401,400,"Astrophysical Processes",TRUE,"PHYS 301, and ASTR 321 or PHYS 321. PHYS 324 is recommended.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 304","BIOC","Biochemistry",304,300,"Molecular Biochemistry I",TRUE,"One of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 307","BIOC","Biochemistry",307,300,"Enology I",TRUE,"One of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 308","BIOC","Biochemistry",308,300,"Pharmacology I",TRUE,"BIOL 200 and one of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 310","BIOC","Biochemistry",310,300,"Plant Chemistry",TRUE,"One of CHEM 204, CHEM 214 and one of BIOL 200, BIOL 210, BIOL 319, BIOC 305.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 393","BIOC","Biochemistry",393,300,"Biochemistry Laboratory",TRUE,"BIOC 304 and one of BIOL 200, BIOL 228, CHEM 204, CHEM 214.","BIOL 366.",NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 402","BIOC","Biochemistry",402,400,"Proteins: Structure and Function",TRUE,"One of BIOC 304, BIOL 311.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 403","BIOC","Biochemistry",403,400,"Enzymology",TRUE,"One of BIOC 304, BIOL 311.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 405","BIOC","Biochemistry",405,400,"Lipids and Biomembranes",TRUE,"One of BIOC 304, BIOL 311.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 406","BIOC","Biochemistry",406,400,"Natural Product Biosynthesis and Synthetic Biology",TRUE,"CHEM 204 or 214, and all of BIOC 310, BIOL 319, BIOC 305.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 407","BIOC","Biochemistry",407,400,"The Biochemical Basis of Disease",TRUE,"One of BIOC 305, BIOL 319.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 412","BIOC","Biochemistry",412,400,"Methods in Metabolomics",TRUE,"One of CHEM 211, BIOC 211. and fourth-year standing in Biochemistry.",NA,"fourth",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 425","BIOC","Biochemistry",425,400,"Biocatalysis",TRUE,"One of BIOC 304, BIOL 311.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 494","BIOC","Biochemistry",494,400,"Biotechnology Laboratory I: DNA Manipulation",TRUE,"One of BIOC 393, BIOL 393. BIOL 366 is strongly recommended.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOC 495","BIOC","Biochemistry",495,400,"Biotechnology Laboratory II: Gene Expression",TRUE,"BIOL 366 and one of BIOC 393, BIOL 393.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 308","BIOL","Biology",308,300,"Population Biology",TRUE,"One of MATH 101, MATH 103 and one of BIOL 201, GEOG 207.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 310","BIOL","Biology",310,300,"Applied Plant Science I",TRUE,"BIOL 210, one of BIOL 202, STAT 230, or STAT 205, and permission of instructor.",NA,NA,TRUE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 350","BIOL","Biology",350,300,"Clinical Neuroscience",TRUE,"One of BIOL 200, BIOL 341, PSYO 230",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 354","BIOL","Biology",354,300,"Cell Physiology",TRUE,"BIOL 200 and one of BIOL 202, STAT 205, STAT 230 and one of PHYS 121, PHYS 122.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 357","BIOL","Biology",357,300,"Introduction to Entomology",TRUE,"BIOL 201 and one of BIOL 202, STAT 205, STAT 230. BIOL 205 is recommended.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 358","BIOL","Biology",358,300,"Plant Ecophysiology",TRUE,"BIOL 210 and one of BIOL 202, STAT 205, STAT 230.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 366","BIOL","Biology",366,300,"Molecular Genetics",TRUE,"One of BIOL 265, BIOL 365",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 381","BIOL","Biology",381,300,"Environmental Microbiology",TRUE,"BIOL 228 and one of CHEM 203, CHEM 213.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 382","BIOL","Biology",382,300,"Prokaryotic Physiology",TRUE,"BIOL 228 and one of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 401","BIOL","Biology",401,400,"Spatial Ecology",TRUE,"One of BIOL 202, STAT 205, STAT 230.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 406","BIOL","Biology",406,400,"Functional Glycoscience",TRUE,"BIOL 200 and one of BIOL 319, BIOC 305.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 414","BIOL","Biology",414,400,"Advanced Field Ecology",TRUE,"One of BIOL 202, GEOG 271 and one of BIOL 201, GEOG 207.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 417","BIOL","Biology",417,400,"Evolutionary Ecology",TRUE,"BIOL 308 and one of BIOL 202, STAT 205, STAT 230.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 423","BIOL","Biology",423,400,"Endocrinology",TRUE,"One of BIOL 319, BIOC 305.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 426","BIOL","Biology",426,400,"Cancer Biology",TRUE,"One of BIOL 311, BIOC 304 and all of BIOL 200, BIOL 265, BIOL 318.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 461","BIOL","Biology",461,400,"Cell Signaling",TRUE,"BIOL 200 and one of BIOL 311, BIOC 304.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"BIOL 480","BIOL","Biology",480,400,"Mycology",TRUE,"BIOL 311 or BIOC 304.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 301","CHEM","Chemistry",301,300,"Aqueous Environmental Chemistry",TRUE,"One of MATH 101, MATH 103 and one of CHEM 201, CHEM 210.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 302","CHEM","Chemistry",302,300,"Atmospheric Environmental Chemistry",TRUE,"One of MATH 101, MATH 103 and one of CHEM 113, CHEM 123 and one of PHYS 121, PHYS 122. One of CHEM 210, 211 is recommended.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 305","CHEM","Chemistry",305,300,"Biophysical Chemistry",TRUE,"One of CHEM 201, CHEM 210.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 317","CHEM","Chemistry",317,300,"Environmental Physical Organic Chemistry",TRUE,"One of MATH 101, MATH 103 and one of CHEM 204, CHEM 214 and one of PHYS 121, PHYS 122.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 319","CHEM","Chemistry",319,300,"Building Scientific Instrumentation",TRUE,"CHEM 113 or 123; PHYS 121 or 122; third-year standing.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 322","CHEM","Chemistry",322,300,"Methods in Forensic Chemical Analysis",TRUE,"One of CHEM 211, CHEM 123 and one of BIOL 202, PSYO 271, STAT 230.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 330","CHEM","Chemistry",330,300,"Advanced Organic Chemistry",TRUE,"One of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 333","CHEM","Chemistry",333,300,"Spectroscopic Techniques in Organic Chemistry",TRUE,"One of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 335","CHEM","Chemistry",335,300,"Bioinorganic Chemistry",TRUE,"One of CHEM 204, CHEM 214 and one of CHEM 201, CHEM 210.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 336","CHEM","Chemistry",336,300,"Green Inorganic Chemistry",TRUE,"CHEM 220 and one of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 337","CHEM","Chemistry",337,300,"Coordination Chemistry",TRUE,"CHEM 220 and one of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 338","CHEM","Chemistry",338,300,"Organometallic Chemistry",TRUE,"CHEM 220 and one of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 403","CHEM","Chemistry",403,400,"Enzymology",TRUE,"One of BIOC 304, BIOL 311.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 429","CHEM","Chemistry",429,400,"Main Group Chemistry",TRUE,"CHEM 220 and one of CHEM 204, CHEM 214.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 462","CHEM","Chemistry",462,400,"Advanced Inorganic Chemistry Laboratory",TRUE,"Two of CHEM 335, CHEM 336, CHEM 337, CHEM 338.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 463","CHEM","Chemistry",463,400,"Advanced Organic Chemistry Laboratory",TRUE,"CHEM 330 and one of CHEM 317, CHEM 333.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 464","CHEM","Chemistry",464,400,"Advanced Physical and Biophysical Chemistry Laboratory",TRUE,"Two of CHEM 304, CHEM 305, CHEM 312.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"CHEM 485","CHEM","Chemistry",485,400,"Natural Product Biosynthesis and Synthetic Biology",TRUE,"CHEM 204 or 214, and all of BIOC 310, BIOL 319, BIOC 305.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 303","COSC","Computer Science",303,300,"Numerical Analysis",TRUE,"All of MATH 200, MATH 221 and either (a) COSC 111 or (b) DATA 301.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 304","COSC","Computer Science",304,300,"Introduction to Databases",TRUE,"Either (a) COSC 222 or (b) third-year standing and one of COSC 111, COSC 121, COSC 123.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 310","COSC","Computer Science",310,300,"Software Engineering",TRUE,"Either (a) COSC 210 and one of COSC 222, COSC 223 or (b) third-year standing and one of COSC 210, COSC 222, COSC 223.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 320","COSC","Computer Science",320,300,"Analysis of Algorithms",TRUE,"All of COSC 221, COSC 222 and one of MATH 221, APSC 179.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 329","COSC","Computer Science",329,300,"Learning Analytics",TRUE,"COSC 222 and one of STAT 121, STAT 124, STAT 205, STAT 230.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 335","COSC","Computer Science",335,300,"Introduction to Medical Imaging and Imaging Informatics",TRUE,"A score more than 60% in COSC 222 and a score more than 60% in one of PHYS 121, PHYS 122. PHYS 121 preferred.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 341","COSC","Computer Science",341,300,"Human Computer Interaction",TRUE,"One of COSC 111, COSC 121, COSC 123, DATA 301. and Third-year standing.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 344","COSC","Computer Science",344,300,"Image Processing and Applications",TRUE,"One of COSC 210, COSC 222 and one of MATH 200, APSC 248 and one of MATH 221, APSC 179.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 406","COSC","Computer Science",406,400,"Numerical Optimization",TRUE,"One of MATH 200, APSC 248 and one of MATH 221, APSC 179.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 407","COSC","Computer Science",407,400,"Introduction to Parallel Computing",TRUE,"One of COSC 222, COSC 210.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 414","COSC","Computer Science",414,400,"Computer Graphics",TRUE,"All of COSC 221, COSC 222 and one of MATH 221, APSC 179.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"COSC 421","COSC","Computer Science",421,400,"Network Science",TRUE,"All of COSC 221, COSC 222 and one of STAT 230, STAT 205.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"DATA 310","DATA","Data Science",310,300,"Applied Regression Analysis",TRUE,"MATH 221 and one of STAT 205, STAT 230",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"DATA 311","DATA","Data Science",311,300,"Machine Learning",TRUE,"Either (a) one of STAT 205, STAT 230 or (b) a score more than 75% in one of APSC 254, BIOL 202, PSYO 373; and one of COSC 111, APSC 177",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"DATA 315","DATA","Data Science",315,300,"Applied Time Series and Forecasting",TRUE,"One of STAT 205, STAT 230",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"DATA 405","DATA","Data Science",405,400,"Stochastic Modelling and Simulation",TRUE,"One of STAT 205, STAT 230 [with 60% or above]",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"DATA 407","DATA","Data Science",407,400,"Sampling and Design",TRUE,"One of STAT 205, STAT 230, PSYO 372, BIOL 202",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 301","EESC","Earth & Environmental Sciences",301,300,"Limnology",TRUE,"Third-year standing and either (a) two of EESC 222, EESC 204, CHEM 211 (b) all of BIOL 116, BIOL 125 (c) one of CHEM 113 or CHEM 123 and one of BIOL 116 or BIOL 125 (d) one of ENGR 341 or ENGR 342.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 304","EESC","Earth & Environmental Sciences",304,300,"Anthropogenic Climate Change",TRUE,"One of GEOG 108, GEOG 200, EESC 212. Third-year standing.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 309","EESC","Earth & Environmental Sciences",309,300,"Global Biogeochemistry",TRUE,"One of CHEM 113, CHEM 123 and either (a) two of EESC 101, EESC 111, EESC 112, EESC 121 or (b) all of GEOG 108, GEOG 109 or (c) one of BIOL 201, BIOL 203 or (d) one of CHEM 301, CHEM 302.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 312","EESC","Earth & Environmental Sciences",312,300,"Forest Science and Management",TRUE,"Either (a) two of BIOL 125, EESC 101, EESC 111, EESC 112, GEOG 108, GEOG 109 or (b) two of BIOL 125, EESC 111, EESC 112, GEOG 108, GEOG 109, SUST 100 or (c) one of BIOL 201, BIOL 210, GEOG 207.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 313","EESC","Earth & Environmental Sciences",313,300,"Management of Forested Watersheds",TRUE,"One of EESC 205, ENGR 341, or ENGR 342.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 316","EESC","Earth & Environmental Sciences",316,300,"Wildfire Science and Management",TRUE,"Either (a) two of BIOL 125, EESC 101, EESC 112, GEOG 108, GEOG 109, SUST 100 or (b) one of BIOL 201, BIOL 210, EESC 212, EESC 312, GEOG 200, GEOG 207.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 323","EESC","Earth & Environmental Sciences",323,300,"Geochemistry",TRUE,"One of EESC 111, EESC 200, GEOG 109, CHEM 201, CHEM 210 and either (a) CHEM 113 or (b) CHEM 123.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 341","EESC","Earth & Environmental Sciences",341,300,"Quaternary Paleoecology and Environmental Change",TRUE,"One of EESC 111, EESC 121, GEOG 108 and one of CHEM 111, CHEM 121. Third-year standing.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 342","EESC","Earth & Environmental Sciences",342,300,"Hydrogeology",TRUE,"Either (a) MATH 100 and one of PHYS 111, PHYS 112 and one of EESC 111, EESC 121, GEOG 109, EESC 205, GEOG 205; or (b) one of ENGR 340, ENGR 341. Third-year standing.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 350","EESC","Earth & Environmental Sciences",350,300,"Geophysics",TRUE,"Either (a) MATH 100 and one of EESC 111, EESC 121, and one of PHYS 121, PHYS 122; or (b) ENGR 340.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 356","EESC","Earth & Environmental Sciences",356,300,"Stratigraphy and Sedimentology",TRUE,"One of EESC 121, EESC 222, GEOG 222.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 367","EESC","Earth & Environmental Sciences",367,300,"Energy Resources and Systems",TRUE,"One of GEOG 108, GEOG 110, GEOG 129, EESC 101, EESC 111, EESC 112, SUST 100, CHEM 203, ENGR 347.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 398","EESC","Earth & Environmental Sciences",398,300,"Technical Communication",TRUE,"Three credits of APSC 176, 201, CORH 203, ENGL 109,112, 113, 150, 151, 153, 154, 155, or 156.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 413","EESC","Earth & Environmental Sciences",413,400,"Analytical Methods in Hydrology",TRUE,"One of GEOG 271, ENGR 360, BIOL 202, STAT 121, STAT 230 and one of EESC 205, GEOG 205, ENGR 341, ENGR 342. and third-year standing.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 422","EESC","Earth & Environmental Sciences",422,400,"Fluvial Geomorphology",TRUE,"One of EESC 222, GEOG 222, APSC 253.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 423","EESC","Earth & Environmental Sciences",423,400,"Tracers of Natural Processes",TRUE,"Either a) One of EESC 204, EESC 309, EESC 323 or b) EESC 111 and CHEM 301.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 425","EESC","Earth & Environmental Sciences",425,400,"Tectonics and Orogenesis",TRUE,"One of EESC 204, EESC 323 and one of EESC 203, EESC 325.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 431","EESC","Earth & Environmental Sciences",431,400,"Quaternary Glacial Environments",TRUE,"One of EESC 222, EESC 356, GEOG 222, GEOG 356.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"EESC 435","EESC","Earth & Environmental Sciences",435,400,"Fluvial Field Techniques",TRUE,"One of EESC 205, EESC 222, EESC 305, EESC 422, EESC 434, GEOG 205, GEOG 222, GEOG 422, ENGR 341, ENGR 342. Third-year standing. Permission of the Department Head.",NA,"third",TRUE,FALSE,FALSE,FALSE,TRUE,TRUE
+"FWSC 375","FWSC","Freshwater Science",375,300,"Flora and Fauna of Inland Waters",TRUE,"Either (a) BIOL 125 or (b) all of BIOL 117, BIOL 122. Third-year standing in: Biology; Earth and Environmental Sciences; Ecology, Evolution and Conservation Biology; Environmental Chemistry; Freshwater Science; Zoology.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"MATH 303","MATH","Mathematics",303,300,"Numerical Analysis",TRUE,"All of MATH 200, MATH 221 and either (a) COSC 111 or (b) DATA 301.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"MATH 312","MATH","Mathematics",312,300,"Introduction to Number Theory",TRUE,"One of MATH 220, COSC 221.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"PHYS 301","PHYS","Physics",301,300,"Electricity and Magnetism",TRUE,"MATH 317 and one of PHYS 121, PHYS 122.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"PHYS 305","PHYS","Physics",305,300,"Introduction to Biophysics",TRUE,"One of MATH 101, MATH 103 and one of PHYS 121, PHYS 122. Third-year standing in Science or a 200-level PHYS course taken concurrently.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"PHYS 310","PHYS","Physics",310,300,"Introduction to Medical Physics",TRUE,"One of MATH 101, MATH 103 and one of PHYS 121, PHYS 122. Third-year standing in Science or a 200-level PHYS course taken concurrently.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"PHYS 314","PHYS","Physics",314,300,"Fluids",TRUE,"One of MATH 101, MATH 103 and one of PHYS 121, PHYS 122. Third-year standing in Science.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"PHYS 320","PHYS","Physics",320,300,"Environmental Physics",TRUE,"One of MATH 101, MATH 103 and one of PHYS 121, PHYS 122. Third-year standing in Science or a 200-level PHYS course taken concurrently.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"PHYS 324","PHYS","Physics",324,300,"Waves",TRUE,"MATH 200 and one of PHYS 200, PHYS 216.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"PHYS 336","PHYS","Physics",336,300,"Introduction to Medical Imaging and Radiation Safety",TRUE,"A score more than 60% in one of PHYS 121, PHYS 122. and 3rd-year standing.",NA,"third",FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"PHYS 360","PHYS","Physics",360,300,"Special Topics in Physics",TRUE,"One of MATH 101, MATH 103 and one of PHYS 121, PHYS 122.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
+"STAT 324","STAT","Statistics",324,300,"Mathematical Finance",TRUE,"MATH 200 and one of STAT 205, STAT 230.",NA,NA,FALSE,FALSE,FALSE,FALSE,TRUE,TRUE
