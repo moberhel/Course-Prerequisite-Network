@@ -31,7 +31,8 @@ baseline <- reachable_courses(req)              # which courses can be taken at 
 blocked <- removal_impact(req, "MATH 100", baseline)   # TRUE for courses lost without MATH 100
 ```
 
-- A required edge is a clause of one course; a "one of" group needs 1 of its courses and a "two of" group needs 2 (groups are inferred from `n_alternatives`); edges in only some "either (a) or (b)" alternatives form one "at least one of" clause.
+- A required edge is a clause of one course; a "one of" group needs 1 of its courses and a "two of" group needs 2 ; edges in only some "either (a) or (b)" alternatives form one "at least one of" clause.
+- The edge table does not say which options belong together. Options with different `n_alternatives` are different groups. Several groups of the same size on one course ("one of A, B and one of C, D", 79 courses) are separated by the order `prereq_text` cites the courses in; if the wording does not account for every option, the groups stay merged and `build_requirement_clauses()` warns with the course code (no course in the current data needs this).
 - Retired codes count as always available. Standing, permission, credit-count and program restrictions are not modelled, so blocking counts are a lower bound.
 
 Generated tables and figures go in `output/tables/` and `output/figures/`.

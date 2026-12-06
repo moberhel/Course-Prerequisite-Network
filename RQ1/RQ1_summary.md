@@ -133,7 +133,7 @@ The top 20 are in `output/tables/rq1_top20_courses.csv`.
 - Retired codes stay in the network because later courses cite them. One appears in the top 20: CHEM 113 (#15), accepted as one option in the prerequisites of 14 courses.
 - Department subgraphs leave out cross-department prerequisites, such as MATH courses required by PHYS.
 - Standing, permission, credit-count, grade, offering-schedule and program-restriction conditions are not represented as edges, so upper-level blocking counts are a lower bound.
-- The removal analysis takes out one course at a time. One-of groups are inferred from `n_alternatives` (two groups of the same size on one course are merged), and all "either (a) or (b)" edges of a course form one "at least one of" clause, since the data does not say which branch an edge is in.
+- The removal analysis takes out one course at a time. The edge table does not say which one-of options belong together: options with different `n_alternatives` are different groups, and several groups of the same size on one course are separated by the order the calendar wording cites them in. All "either (a) or (b)" edges of a course form one "at least one of" clause, since the data does not say which branch an edge is in.
 - All measures describe the calendar network, not actual enrolment or course difficulty.
 
 ## Files
