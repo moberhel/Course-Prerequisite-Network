@@ -2,17 +2,19 @@
 #
 # A plain graph treats every edge as mandatory. Many UBCO prerequisites are
 # "one of A, B, C", so removing one of them does not block the course. These
-# functions rebuild each course's requirement as a set of clauses that must ALL
-# hold (AND), where each clause needs at least k of its source courses (OR):
-#   - required edge (in every path)      -> need that course        (k = 1, 1 source)
+# functions rebuild each course's requirement as clauses, where each clause
+# needs at least k of its source courses:
+#   - required edge                      -> need that course        (k = 1, 1 source)
 #   - one_of group                       -> need >= 1 of the group  (k = 1)
 #   - two_of group                       -> need >= 2 of the group  (k = 2)
-#   - edges that belong to only some whole-requirement alternatives
-#     ("either (a) ... or (b) ...")      -> need >= 1 of them       (k = 1)
+# A course is satisfied when
+#   - every clause that applies on every route holds (course_clauses()), AND
+#   - if the requirement is "either (a) ... or (b) ...", every clause of at
+#     least one branch holds (course_branches()).
 #
 # Caveats:
 #   * Standing, permission, credit-count and program restrictions are NOT
-#     modelled (they cannot be expressed as edges), so blocking is a lower bound.
+#     modelled (they cannot be expressed as edges).
 #   * The edge table does not say which one-of options belong together. Options
 #     with different n_alternatives are different groups. When a course has
 #     several groups of the same size ("one of A, B and one of C, D": four edges
@@ -20,8 +22,19 @@
 #     wording (nodes$prereq_text) cites the courses in. If the wording cannot be
 #     used, the groups stay merged and a warning names the course; no course in
 #     the current data needs that fallback.
-#   * The edge table does not say which "either (a) or (b)" branch an edge is in,
-#     so all branch-only edges of a course form one "at least one of" clause.
+#   * The edge table does not say which "either (a) or (b)" branch an edge is in
+#     (in_every_path only says it is not in all of them). Branches are read from
+#     the wording: lettered "(a) ... (b) ..." alternatives, or "; or" / ". or" /
+#     ", or" between them. If the wording cannot be used, the course needs at
+#     least one of its branch courses and a warning names it; no course in the
+#     current data needs that fallback.
+#   * A branch that names no course ("6 credits of HIST; or HIST 116", "or
+#     permission of the instructor", a high-school course) is not counted as a
+#     route. If only one branch names courses, those courses are simply
+#     required. For these courses blocking is overstated, not a lower bound.
+#   * An edge has one role per course. EESC 301 cites BIOL 116 and BIOL 125 as
+#     "all of" in branch (b) and "one of" in branch (c); the edge table records
+#     them as required, so branch (c) is modelled as needing both.
 #   * Retired codes (not in the current calendar) are treated as always
 #     available; they have no recorded requirements of their own.
 #
@@ -29,7 +42,8 @@
 #   source("R/00_load_network.R")
 #   source("R/01_requirements.R")
 #   req <- build_requirement_clauses(load_course_data())
-#   course_clauses(req, "MATH 200")            # requirement of one course
+#   course_clauses(req, "MATH 200")            # clauses needed on every route
+#   course_branches(req, "BIOL 204")           # either/or branches, if any
 #   baseline <- reachable_courses(req)         # which courses can be taken at all
 #   blocked <- removal_impact(req, "MATH 100", baseline)
 #   names(which(blocked))                      # courses lost if MATH 100 is removed
@@ -38,15 +52,19 @@
 #
 # Only prerequisite edges are used (co-requisites and "recommended" links are
 # not access barriers). nodes$prereq_text is used to separate equal-size option
-# groups (see the caveats above).
+# groups and either/or branches (see the caveats above).
 #
 # Returns a list of class "requirement_clauses" with:
 #   courses:          every course code, in course_data$nodes order
-#   clauses:          named list (one entry per course) of clause lists; each
-#                     clause is list(sources = <course codes>, k = <integer>).
-#                     Courses with no prerequisites have an empty list.
+#   clauses:          named list (one entry per course) of the clauses needed on
+#                     every route; each clause is
+#                     list(sources = <course codes>, k = <integer>).
+#   branches:         named list (one entry per course) of either/or branches;
+#                     each branch is a list of clauses. Empty for most courses.
 #   always_available: named logical, TRUE for retired codes
-# plus integer-index copies used internally for speed (clause_idx, dependents).
+#   has_requirement:  logical, TRUE for courses with any clause or branch
+# plus integer-index copies used internally for speed (clause_idx, branch_idx,
+# dependents).
 build_requirement_clauses <- function(course_data) {
   nodes <- course_data$nodes
   ids <- nodes$course
@@ -115,9 +133,10 @@ build_requirement_clauses <- function(course_data) {
   ), class = "requirement_clauses")
 }
 
-# Clauses for one course: list of list(sources = <course codes>, k = <integer>).
-# The course is satisfied when every clause has at least k sources completed.
-# An empty list means the course has no prerequisites.
+# Clauses one course needs on every route: list of
+# list(sources = <course codes>, k = <integer>); each needs at least k of its
+# sources completed. A course with an "either (a) or (b)" requirement also needs
+# one of its course_branches(). A course with neither has no prerequisites.
 course_clauses <- function(req, course) {
   if (!course %in% req$courses) stop(sprintf("Unknown course: %s", course))
   req$clauses[[course]]
