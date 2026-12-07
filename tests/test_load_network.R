@@ -90,6 +90,23 @@ test("option_weight splits share across either/or alternatives", {
   stopifnot(all(e$option_weight[e$type == "recommended"] == 0))
 })
 
+test("requirement overrides are loaded with one row per course, branch, group and source", {
+  o <- d$requirement_overrides
+  expect_equal(names(o), c("course", "branch", "group", "k", "source"))
+  expect_equal(sort(unique(o$course)), c("COSC 310", "EESC 301"))
+  stopifnot(all(c(o$course, o$source) %in% d$nodes$course))
+  stopifnot(!anyNA(o[, c("course", "group", "k", "source")]))
+})
+
+test("a data folder without an override file loads with no overrides", {
+  dir <- tempfile("no_overrides_")
+  dir.create(dir)
+  file.copy(c("Data/ubco_courses_nodes.csv", "Data/ubco_prereq_edges.csv"), dir)
+  o <- load_course_data(dir)$requirement_overrides
+  expect_equal(names(o), c("course", "branch", "group", "k", "source"))
+  expect_equal(nrow(o), 0L)
+})
+
 test("original weight column is unchanged", {
   raw <- read.csv("Data/ubco_prereq_edges.csv", stringsAsFactors = FALSE)
   expect_equal(d$edges$weight, raw$weight)
