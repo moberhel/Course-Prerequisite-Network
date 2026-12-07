@@ -20,6 +20,7 @@ What the loader adds on top of the raw CSVs:
 - `edges$share` = k / `n_alternatives` (a "two of 13" edge counts 2/13; `weight` is left unchanged).
 - `edges$option_weight` = how much of the target course's requirement one edge accounts for: `share`, divided by `alt_paths_in_course` when `in_every_path` is false; 0 for recommended edges. A required edge is 1, one of 4 is 0.25, and one of 2 inside one of 2 "either (a) or (b)" alternatives is 0.25.
 - Checks that every edge endpoint exists and that there are no duplicate edges of the same type and no self-loops.
+- `course_data$requirement_overrides`: the hand-written requirements in `Data/ubco_requirement_overrides.csv` (see below).
 
 Prerequisite logic (AND/OR) for removal and pathway questions lives in `R/01_requirements.R`:
 
@@ -27,12 +28,17 @@ Prerequisite logic (AND/OR) for removal and pathway questions lives in `R/01_req
 source("R/01_requirements.R")
 req <- build_requirement_clauses(course_data)   # each course's requirement as clauses
 course_clauses(req, "MATH 200")                 # list of (sources, k): need k of sources, for every clause
+course_branches(req, "BIOL 204")                # "either (a) or (b)": list of branches, each a list of clauses
 baseline <- reachable_courses(req)              # which courses can be taken at all
 blocked <- removal_impact(req, "MATH 100", baseline)   # TRUE for courses lost without MATH 100
 ```
 
-- A required edge is a clause of one course; a "one of" group needs 1 of its courses and a "two of" group needs 2 (groups are inferred from `n_alternatives`); edges in only some "either (a) or (b)" alternatives form one "at least one of" clause.
-- Retired codes count as always available. Standing, permission, credit-count and program restrictions are not modelled, so blocking counts are a lower bound.
+- A required edge is a clause of one course; a "one of" group needs 1 of its courses and a "two of" group needs 2. A course is satisfied when every clause from `course_clauses()` holds and, for an "either (a) or (b)" requirement, every clause of at least one branch from `course_branches()` holds (BIOL 204: BIOL 125, or both BIOL 117 and BIOL 122).
+- The edge table does not say which options belong together. Options with different `n_alternatives` are different groups. Several groups of the same size on one course ("one of A, B and one of C, D", 79 courses) are separated by the order `prereq_text` cites the courses in; if the wording does not account for every option, the groups stay merged and `build_requirement_clauses()` warns with the course code (no course in the current data needs this).
+- The edge table does not say which "either (a) or (b)" branch an edge is in, so branches are read from `prereq_text` too (lettered "(a) ... (b) ..." alternatives, or "; or" / ". or" / ", or" between them). If the wording cannot be used, the course needs at least one of its branch courses and `build_requirement_clauses()` warns with the course code (no course in the current data needs this).
+- A branch that names no course (credits, standing, permission or a high-school course, as in "6 credits of HIST; or HIST 116") is not counted as a route; if only one branch names courses, those courses are required. 82 of the 115 either/or courses have such a branch, so their blocking can be overstated.
+- The edge table has one row per prerequisite, so it cannot express a prerequisite that is required in one branch and an option in another. The two courses where that happens (COSC 310, EESC 301) are written out in full in `Data/ubco_requirement_overrides.csv`, and `build_requirement_clauses()` uses that in place of the edges. An override must name exactly the course's prerequisite edges, or the build stops with an error.
+- Retired codes count as always available. Standing, permission, credit-count and program restrictions are not modelled, so blocking counts are a lower bound except for the either/or courses above.
 
 Generated tables and figures go in `output/tables/` and `output/figures/`.
 
@@ -50,6 +56,8 @@ Source: UBC Okanagan Academic Calendar, Course Descriptions (https://okanagan.ca
 ## Files
 - `Data/ubco_courses_nodes.csv` - 2,041 courses across 71 subjects (node table). 1,985 are in the current calendar; 56 are retired/legacy codes kept because other courses still cite them (blank title, `in_current_calendar = False`). Undergraduate only apart from 2 NRSG 500-level codes.
 - `Data/ubco_prereq_edges.csv` - 3,703 directed edges, `source` -> `target` (edge table, ready for igraph): 3,363 prereq, 241 coreq, 99 recommended.
+
+- `Data/ubco_requirement_overrides.csv` - full requirements for the courses the edge table cannot express (COSC 310, EESC 301), 17 rows.
 
 ## Nodes columns (`ubco_courses_nodes.csv`)
 - `course`, `subject`, `subject_name`, `number`, `level`, `title`, `in_current_calendar`
@@ -71,6 +79,16 @@ Source: UBC Okanagan Academic Calendar, Course Descriptions (https://okanagan.ca
 - `source_subject`, `target_subject`, `cross_department`, `source_level`, `target_level`, `source_in_calendar`
 
 Column meanings were inferred from the data, not from documentation of the generating script.
+
+## Requirement overrides columns (`ubco_requirement_overrides.csv`)
+One row per course in a group. A course is satisfied when every group with a blank `branch` is met and, if it has branches, every group of at least one branch is met.
+- `course`: the course whose requirement is written out
+- `branch`: branch label (`a`, `b`, ...) for an "either (a) or (b)" alternative; blank when the group is needed on every route
+- `group`: group number within the course and branch
+- `k`: how many of the group's courses are needed (1 for "one of" or a single required course, 2 for "two of")
+- `source`: a course in the group
+
+Example, COSC 310 ("Either (a) COSC 210 and one of COSC 222, COSC 223 or (b) third-year standing and one of COSC 210, COSC 222, COSC 223"): branch `a` has group 1 = COSC 210 and group 2 = COSC 222, COSC 223; branch `b` has group 1 = all three. Every `k` is 1.
 
 ## Known limitations
 - No `credits` column and no "credit for only one of" (exclusion) information.

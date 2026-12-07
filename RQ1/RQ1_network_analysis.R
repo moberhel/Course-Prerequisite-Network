@@ -79,7 +79,8 @@ results$composite_rank <- seq_len(nrow(results))
 # be reached, how many of those list it directly, and how many subjects they
 # span. Retired codes count as always available, so they get NA. Standing,
 # permission, credit-count and program restrictions are not modelled, so these
-# counts are a lower bound. (RQ2 does the Science-only version.)
+# counts are a lower bound, except that an either/or branch naming no course is
+# not counted as a route. (RQ2 does the Science-only version.)
 req <- build_requirement_clauses(course_data)
 baseline <- reachable_courses(req)
 upper_level <- setNames(nodes$upper_level, nodes$course)

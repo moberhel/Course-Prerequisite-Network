@@ -35,7 +35,8 @@ as_flag <- function(x, column) {
 
 # Read and clean the node and edge tables.
 #
-# Returns list(nodes = data.frame, edges = data.frame) with:
+# Returns list(nodes = data.frame, edges = data.frame, requirement_overrides =
+# data.frame; see load_requirement_overrides()) with:
 #   * True/False columns converted to logical
 #   * standing_required normalised ("3rd" -> "third"; blank -> NA)
 #   * nodes$retired:     TRUE for the 56 legacy codes not in the current calendar
@@ -80,7 +81,35 @@ load_course_data <- function(data_dir = "Data") {
     ifelse(edges$in_every_path, edges$share, edges$share / edges$alt_paths_in_course)
   )
 
-  list(nodes = nodes, edges = edges)
+  list(nodes = nodes, edges = edges,
+       requirement_overrides = load_requirement_overrides(data_dir))
+}
+
+# Hand-written requirements for courses the edge table cannot express (a
+# prerequisite that plays a different role in two "either (a) or (b)" branches).
+# R/01_requirements.R uses them in place of what it would read from the edges.
+#
+# One row per course in a group:
+#   course: the course whose requirement is written out
+#   branch: branch label (a, b, ...); blank when needed on every route
+#   group:  group number within the course and branch
+#   k:      how many of the group's courses are needed
+#   source: a course in the group
+# A data folder without the file has no overrides.
+OVERRIDE_COLUMNS <- c("course", "branch", "group", "k", "source")
+load_requirement_overrides <- function(data_dir = "Data") {
+  file <- file.path(data_dir, "ubco_requirement_overrides.csv")
+  if (!file.exists(file)) {
+    return(data.frame(course = character(0), branch = character(0), group = integer(0),
+                      k = integer(0), source = character(0), stringsAsFactors = FALSE))
+  }
+  overrides <- read.csv(file, stringsAsFactors = FALSE, na.strings = c("", "NA"),
+                        colClasses = c(branch = "character"))
+  missing <- setdiff(OVERRIDE_COLUMNS, names(overrides))
+  if (length(missing) > 0) {
+    stop(sprintf("'%s' is missing column(s): %s", file, paste(missing, collapse = ", ")))
+  }
+  overrides[, OVERRIDE_COLUMNS]
 }
 
 # Build the directed course network (edge direction: prerequisite -> course).
