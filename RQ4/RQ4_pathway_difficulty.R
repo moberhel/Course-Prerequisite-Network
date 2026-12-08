@@ -1,7 +1,7 @@
 # Score prerequisite pathways using historical course difficulty
 # Run from the original project root; this does not change the V3 audit.
 
-input_audit <- "RQ4/rq4_full_audit_v3.csv"
+input_audit <- "output/tables/rq4_full_audit_shared.csv"
 input_grades <- "output/tables/rq4_historical_course_grades.csv"
 out_dir <- "output/tables"
 
@@ -118,8 +118,8 @@ paths <- paths[, c("Target_Course", "Pathway_ID", "Branches", "Prerequisites",
                    "Is_Lowest_Observed_Difficulty", "Min_Years_Used", "Min_Sessions_Used",
                    "Restriction_Review_Required", "Duplicate_Branch_Rows", "Original_Requirement")]
 
-output <- file.path(out_dir, "rq4_pathway_difficulty.csv")
-write.csv(paths, output, row.names = FALSE, na = "")
+write.csv(paths, file.path(out_dir, "rq4_pathway_difficulty_shared.csv"), row.names = FALSE, na = "")
+
 
 # Summary for checking coverage before interpretation.
 summary <- do.call(rbind, lapply(split(paths, paths$Target_Course), function(z) {
@@ -132,7 +132,7 @@ summary <- do.call(rbind, lapply(split(paths, paths$Target_Course), function(z) 
              All_Pathways_Complete = all(complete), stringsAsFactors = FALSE)
 }))
 summary <- summary[order(summary$Target_Course), ]
-write.csv(summary, file.path(out_dir, "rq4_pathway_coverage_summary.csv"), row.names = FALSE, na = "")
+write.csv(summary, file.path(out_dir, "rq4_pathway_coverage_summary_shared.csv"), row.names = FALSE, na = "")
 
 cat("Target courses:", nrow(summary), "\n")
 cat("Unique pathways:", nrow(paths), "\n")
@@ -140,5 +140,5 @@ cat("Complete scored pathways:", sum(paths$Score_Status == "complete"), "\n")
 cat("Incomplete pathways:", sum(paths$Score_Status != "complete"), "\n")
 cat("Targets with >=1 complete pathway:", sum(summary$Complete_Pathways > 0), "\n")
 cat("Duplicate branch-path rows removed:", sum(paths$Duplicate_Branch_Rows), "\n")
-cat("Saved:", output, "\n")
-cat("Saved:", file.path(out_dir, "rq4_pathway_coverage_summary.csv"), "\n")
+cat("Saved:", file.path(out_dir, "rq4_pathway_difficulty_shared.csv"), "\n")
+cat("Saved:", file.path(out_dir, "rq4_pathway_coverage_summary_shared.csv"), "\n")
