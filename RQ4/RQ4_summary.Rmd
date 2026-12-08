@@ -1,26 +1,33 @@
 ---
-title: "RQ4_summary.md"
+title: "RQ4 - Alternative Prerequisite Pathways and Historical Academic Difficulty"
 output: html_document
-date: "2026-12-06"
+date: "2026-12-07"
 ---
-
 
 # RQ4 - Which alternative prerequisite pathways to upper-level UBCO Science courses have the lowest estimated historical academic difficulty?
 
-**Scope.** We examine 98 current 300+ level Science target courses with alternative immediate prerequisites, identified from the shared UBCO course network. The manually reviewed V3 audit contains 438 branch-labelled pathways, representing 428 unique prerequisite course combinations after identical course sets are deduplicated.
+**Scope.** We examine 98 current 300+ level Science target courses with alternative immediate prerequisites, identified from the shared UBCO course network. The validated analysis contains **438 branch-labelled pathways** representing **428 unique prerequisite course combinations** after identical course sets are deduplicated.
 
-These pathways contain 132 distinct prerequisite courses. Historical grade distributions were retrieved from the UBC Grades API for 2021–2025. Of the 132 prerequisite courses, 120 have usable historical difficulty scores, while 12 lack sufficient data.
+The pathways involve 132 distinct prerequisite courses. Historical grade distributions from the UBC Grades API cover available sessions in **2021–2025**. Of these 132 prerequisite courses, 120 have usable historical difficulty scores and 12 lack usable scores for this period.
+
+**Implementation status (December 7, 2026).** RQ4 originally used manually corrected prerequisite definitions. Following Brenden's merged **PR #12**, the implementation was updated to use the shared prerequisite parser in `R/01_requirements.R`, including `course_clauses()` and `course_branches()`, and the override data in `Data/ubco_requirement_overrides.csv`. The shared-parser results now match the manually reviewed V3 audit for **all 98 target courses**. Independent checks also confirmed that the restriction records, pathway difficulty results, and interpretation tables remain unchanged.
 
 ## Method
 
 The analysis consists of four main stages:
 
-1. Generate alternative prerequisite combinations using `RQ4/RQ4_network_analysis.R`.
-2. Retrieve historical grade distributions using `RQ4/RQ4_historical_grades.R`.
-3. Calculate pathway difficulty using `RQ4/RQ4_pathway_difficulty.R`.
-4. Summarize and visualize the results using `RQ4/RQ4_interpret_pathways.R`.
+1. Generate alternative immediate prerequisite combinations with `RQ4/RQ4_network_analysis.R`, using the shared parser from `R/00_load_network.R` and `R/01_requirements.R`.
+2. Retrieve and process historical grade distributions with `RQ4/RQ4_historical_grades.R`. The initial endpoint testing is in `RQ4/RQ4_grades_api.R`.
+3. Calculate pathway difficulty using the validated shared-parser audit and `RQ4/RQ4_pathway_difficulty_shared.R`.
+4. Summarize and visualize the scored pathways with `RQ4/RQ4_interpret_pathways_shared.R`.
 
-**Handling prerequisite alternatives.** Each pathway represents a set of immediate prerequisite courses, not a complete degree plan. Independent "one of" groups are combined using AND, "two of" groups are expanded into valid combinations, and separate whole-requirement branches such as "either (a) or (b)" are preserved.
+The `_shared` scripts and outputs are the validated integration-stage versions. The original V3 audit and original result files are retained for comparison, rather than overwritten. The main difficulty and interpretation scripts can be updated to use these validated inputs as the final repository cleanup.
+
+### Handling prerequisite alternatives
+
+Each pathway represents a set of **immediate prerequisite courses**, not an entire degree plan or the recursive prerequisites of those courses. Courses marked only as *recommended* are excluded from the requirement combinations.
+
+The shared parser represents requirements as clauses: `course_clauses()` returns clauses that apply to every route, and `course_branches()` returns distinct whole-requirement alternatives, of which at least one must be satisfied. Within a clause, selecting `k` from the listed courses produces the valid combinations. Common clauses are combined with **each branch separately**, never with all alternative branches at once.
 
 For example, COSC 344 requires one course from each of three independent groups:
 
@@ -28,39 +35,46 @@ For example, COSC 344 requires one course from each of three independent groups:
 - MATH 200 or APSC 248
 - MATH 221 or APSC 179
 
-This produces 2 × 2 × 2 = 8 valid three-course combinations.
+This produces **2 × 2 × 2 = 8** valid three-course combinations. The shared parser now identifies these separate same-sized groups without an RQ4-specific hard-coded definition.
 
-The script also removes duplicate prerequisite combinations for scoring. For example, EESC 312 contains 33 branch-labelled combinations but only 23 unique course sets because some combinations satisfy more than one branch.
+Duplicate sets are removed **for scoring**, while branch information is retained for auditing and restriction checking. For instance, EESC 312 yields 33 branch-labelled combinations but only 23 distinct course sets because some sets satisfy more than one branch.
 
-**Parser corrections and validation.** During RQ4 development, we identified limitations in the original prerequisite parser. Separate groups with the same number of alternatives were sometimes merged, and nested (a)/(b) requirements could be interpreted incorrectly.
+### Parser corrections and validation
 
-To address this, we:
+During the initial RQ4 analysis, the original shared parser sometimes merged separate groups with equal numbers of alternatives and sometimes misinterpreted nested `(a)` / `(b)` whole-requirement branches. We manually examined the difficult courses and preserved the corrected reference as `RQ4/rq4_full_audit_v3.csv`.
 
-1. Preserved the original audit.
-2. Manually corrected the problematic prerequisite structures.
-3. Generated `RQ4/rq4_full_audit_v3.csv`.
-4. Tested Brenden's updated shared parser from PR #10 in a separate Git worktree.
-5. Compared the actual prerequisite combinations from both versions.
+The earlier comparison with Brenden's **PR #10** matched **95 of 98** target courses. The three differences concerned:
 
-Both of Brenden's automated test suites passed with zero failures. The parser comparison showed exact matches for 95 of the 98 target courses.
+| Course | Issue in the earlier parser | Outcome after merged PR #12 |
+|---|---|---|
+| COSC 310 | Missed the separate route involving third-year standing | Five course-only combinations matched V3 |
+| EESC 301 | Incorrectly interpreted the BIOL requirements across branches | Ten combinations matched V3 |
+| EESC 398 | Incorrectly grouped eligible three-credit course options | Twelve combinations matched V3 |
 
-Three differences remain:
+Brenden's **PR #12** (merged in commit `bdd357b`) corrected the shared requirement data and parser. We tested the merged parser in the separate `project-pr12-review` Git worktree before bringing it into the RQ4 branch. Both shared test suites, `tests/test_requirements.R` and `tests/test_load_network.R`, passed with **zero failures**.
 
-| Course | Issue |
-|---|---|
-| COSC 310 | The shared parser misses an alternative route involving third-year standing |
-| EESC 301 | One branch incorrectly requires both BIOL courses instead of one |
-| EESC 398 | Separate courses satisfying a three-credit requirement are incorrectly grouped |
+The full course-set comparison against the independent V3 reference returned **98/98 exact matches**, with zero missing or extra unique combinations. Next, we refactored the RQ4 pathway-generation script to use the shared parser rather than the manually entered `simple_groups` and `manual_branches` prerequisite definitions.
 
-The current RQ4 analysis therefore uses the manually reviewed V3 pathways. The shared parser will be integrated after the remaining differences are resolved and the comparison is repeated.
+Validation of the actual RQ4-generated outputs established:
 
-**Historical academic difficulty.** Historical grades were retrieved from the UBC Grades API for available Winter and Summer sessions between 2021 and 2025.
+| Validation check | Result |
+|---|---:|
+| Target courses | 98 |
+| Branch-labelled pathway rows | 438 |
+| Unique immediate prerequisite sets | 428 |
+| Exact course-set matches against V3 | 98 of 98 |
+| Restriction records preserved, comparing course + prerequisite set + restriction text | 48 of 48 |
+| Full pathway records matching V3 (excluding branch/option ID) | TRUE |
+| Difficulty records matching V3 | 428 of 428 |
+| Final interpretation CSV files matching original, byte for byte | 7 of 7 |
 
-The API provides counts of students within grade intervals, such as 70–75%, 80–84%, and 90–100%. We combine the available grade distributions for each course across the five-year period.
+The validation records include `RQ4/rq4_pr12_parser_comparison.csv`, `output/tables/rq4_shared_pathway_comparison.csv`, and the separate `_shared` outputs. **The original V3 audit remains intact** as the independent validation reference. This is evidence of agreement with the manually reviewed course sets, not a claim that the parser models all non-course eligibility rules.
 
-The historical median is estimated using the midpoint of the grade interval containing the middle student. Grades below 50% are included using the aggregate `<50%` bin where available, without double-counting the smaller intervals.
+### Historical academic difficulty
 
-This produces an estimated historical median rather than an exact student-level median.
+Historical grades were retrieved for available Winter and Summer sessions between **2021 and 2025** from the UBC Grades API. The data consist of student counts in grade intervals, not individual student marks. We combine the available course distributions across the period and estimate the median using the midpoint of the interval containing the middle student. Grades below 50% are included using the aggregate `<50%` bin where available, without double-counting finer intervals.
+
+This is an **estimated grouped-bin median**, not an exact student-level median.
 
 For each prerequisite course:
 
@@ -68,47 +82,36 @@ For each prerequisite course:
 \text{Course Difficulty} = 100 - \text{Estimated Historical Median Grade}
 \]
 
-For each prerequisite pathway:
+For a prerequisite pathway with \(n\) courses:
 
 \[
 \text{Pathway Difficulty} =
 \frac{\sum_{i=1}^{n}\text{Course Difficulty}_i}{n}
 \]
 
-The theoretical difficulty score ranges from 0 to 100, with higher scores representing lower historical grades.
+The theoretical difficulty score ranges from 0 to 100. Higher scores represent **lower observed historical grades**, used here as an indicator of greater academic difficulty. A pathway with course scores of 20, 25, and 30 has mean difficulty **25**.
 
-For example, three prerequisite courses with estimated difficulty scores of 20, 25, and 30 produce a pathway difficulty of 25.
+A combination receives a complete score **only when every prerequisite course has usable data**. Pathways with missing course scores remain in the dataset but are marked incomplete. A score of 25 corresponds to an average of estimated prerequisite median grades of 75%; it is **not** a student's probability of passing or a measure of how much effort a route requires. The arithmetic mean does not account for total credits, the number of courses, or time spent completing them.
 
-A pathway is scored only when historical grade data is available for every course in that combination. Incomplete pathways remain in the dataset but are not assigned a complete difficulty score.
+### Additional eligibility restrictions
 
-**Interpretation of the score.** A pathway difficulty of 25 corresponds to an average estimated historical median of 75% across its prerequisite courses. This does not mean a student has a 75% probability of passing or that the pathway requires 25% more effort.
+Some pathways have conditions that the shared graph-based requirement parser and the grade-based score **do not evaluate**, including minimum prerequisite marks, academic standing, program restrictions, instructor or department permission, concurrent enrolment, and minimum credit requirements.
 
-The arithmetic mean also does not account for the number of courses, credit loads, or total time required to complete a pathway.
+These requirements are recorded separately. The shared-parser integration preserved **all 48 original pathway-specific restriction records**, matched by target course, prerequisite set, and restriction text rather than assuming branch IDs never change.
 
-**Additional eligibility restrictions.** Some pathways include requirements that cannot be represented using historical grade difficulty alone.
+Examples include:
 
-These include:
+- **COSC 304:** COSC 222 is one route; a route using COSC 111, COSC 121, or COSC 123 also requires third-year standing.
+- **COSC 310:** The alternative branch consisting of one of COSC 210, COSC 222, or COSC 223 has a third-year-standing requirement.
+- **EESC 301:** Third-year standing applies to its prerequisite branches.
+- **DATA 311:** One branch accepts STAT 205 or STAT 230; the other requires a grade **greater than 75%** in one of APSC 254, BIOL 202, or PSYO 373. Both also require COSC 111 or APSC 177. Interpretation of the shared clause's scope remains flagged for calendar confirmation.
+- **EESC 398:** The listed course alternatives satisfy a three-credit minimum; these were manually reviewed, including an eligible six-credit course.
 
-- Minimum grades in specific prerequisite courses
-- Academic year standing
-- Program restrictions
-- Instructor or department permission
-- Concurrent enrolment requirements
-- Minimum prerequisite credit requirements
-
-We maintain these conditions separately from numerical difficulty and intend to link them to individual pathways using target-course and pathway identifiers.
-
-For example, COSC 304 permits COSC 222 as one route, or one of COSC 111, COSC 121, and COSC 123 with third-year standing as another route. Both routes can be evaluated using historical grades, but the additional standing requirement must be documented separately.
-
-Similarly, DATA 311 permits one of STAT 205 or STAT 230, or a mark greater than 75% in one of APSC 254, BIOL 202, or PSYO 373. Both branches additionally require COSC 111 or APSC 177. The grade threshold applies only to the second branch.
-
-For EESC 398, the alternatives satisfy a minimum three-credit requirement. The listed courses were manually checked, including a six-credit course that also meets the minimum.
-
-The additional restrictions have not yet been automatically incorporated into the final numerical pathway rankings. Therefore, the results should not be interpreted as definitive eligibility recommendations.
+The restrictions have been **preserved and checked**, but **are not included in the numerical ranking formula or automatically applied as an eligibility filter**. A low-scoring route should therefore not be described as universally accessible or recommended without checking the student's circumstances and the current calendar.
 
 ## Key Findings
 
-**Data coverage.**
+### Data coverage
 
 | Measure | Value |
 |---|---:|
@@ -122,13 +125,15 @@ The additional restrictions have not yet been automatically incorporated into th
 | Targets with at least one fully scored pathway | 98 |
 | Targets with complete scores for every alternative | 83 |
 
-Overall, 403 of the 428 unique pathways (94.2%) have complete historical grade-based scores.
+Overall, **403 of the 428** distinct pathways (**94.2%**) have complete historical grade-based scores. Among the complete pathways, **278** use courses with five years of historical data for every prerequisite, while **125** include at least one course with fewer than five years of available data.
 
-Among the fully scored pathways, 278 contain prerequisites with five years of historical data for every constituent course. The remaining 125 contain at least one prerequisite with fewer than five years available.
+The 12 prerequisites without usable grades are BIOL 203, BIOL 365, CHEM 210, COSC 223, EESC 305, EESC 422, EESC 434, ENGL 113, GEOG 110, GEOG 207, GEOG 356, and GEOG 422. Eight course endpoints returned **HTTP 404** and four provided no records in the selected period. A 404 or absence of records for 2021–2025 **does not prove that a course has never been offered**; code changes, API coverage, or availability may explain missing records.
 
-**Overall pathway difficulty.**
+The API test of `/api/v3/yearsessions/UBCO/` also returned HTTP 404, but the course-specific `/api/v3/course-statistics/distributions/UBCO/{subject}/{course}` endpoint worked. Raw successful responses were cached in `RQ4/grade_api_cache/`, and processed coverage information is preserved in the historical-grades tables.
 
-The summary statistics are reported in `output/tables/rq4_overall_statistics.csv`.
+### Overall pathway difficulty
+
+The validated statistics are in `output/tables/rq4_overall_statistics_shared.csv`. They match the original `rq4_overall_statistics.csv` exactly.
 
 | Measure | Value |
 |---|---:|
@@ -140,15 +145,11 @@ The summary statistics are reported in `output/tables/rq4_overall_statistics.csv
 | Mean lowest observed difficulty per target | 21.24 |
 | Median lowest observed difficulty per target | 22.50 |
 
-The mean pathway difficulty of 24.03 corresponds to an average implied historical median of approximately 75.97% across pathways.
-
-However, this is not a pooled median across all students. Each pathway is treated as one observation, regardless of its number of students or courses.
-
-The pathway difficulty distribution is concentrated around scores of 20–30, with relatively few pathways at the extremes.
+The mean difficulty of 24.03 corresponds to an **average implied historical median of approximately 75.97% across pathways**. This is not a pooled median across students: each scored pathway contributes one value, regardless of how many students enrolled in its prerequisite courses or how many prerequisites it contains.
 
 ### Lowest observed pathway scores
 
-The lowest-scoring pathways are identified in `output/tables/rq4_easiest_to_hardest.csv`.
+The lowest-scoring complete pathways appear in `output/tables/rq4_easiest_to_hardest_shared.csv`.
 
 | Target course | Lowest-scoring prerequisites | Difficulty | Historical years |
 |---|---|---:|---:|
@@ -159,17 +160,11 @@ The lowest-scoring pathways are identified in `output/tables/rq4_easiest_to_hard
 | BIOC 403 | BIOC 304 | 13.00 | 5 |
 | DATA 407 | PSYO 372 | 13.00 | 5 |
 
-BIOC 494, COSC 304, and COSC 341 have the lowest observed pathway difficulty scores of 5.0.
-
-A difficulty score of 5 corresponds to an estimated historical median of 95% for the constituent prerequisites.
-
-However, these results do not mean the target courses are inherently easy. They only describe the historical grades associated with their lowest-scoring immediate prerequisite combinations.
-
-For example, COSC 304's COSC 123 pathway also requires third-year standing.
+The lowest observed difficulty is **5.0**, corresponding to an estimated prerequisite median of 95% for these one-course pathways. This **does not mean the target course is easy**. For example, COSC 304's COSC 123 alternative carries a third-year-standing requirement.
 
 ### Largest differences between alternative pathways
 
-The largest observed differences are reported in `output/tables/rq4_target_comparison.csv`.
+The target-level comparisons appear in `output/tables/rq4_target_comparison_shared.csv`.
 
 | Target course | Complete pathways | Lowest difficulty | Highest difficulty | Difference |
 |---|---:|---:|---:|---:|
@@ -184,21 +179,13 @@ The largest observed differences are reported in `output/tables/rq4_target_compa
 | DATA 407 | 4 | 13.00 | 26.50 | 13.50 |
 | EESC 312 | 22 | 15.50 | 28.50 | 13.00 |
 
-COSC 304 and COSC 341 demonstrate the largest observed variation, with differences of 17.5 difficulty points between their lowest- and highest-scoring alternatives.
-
-Several EESC courses also show substantial differences. These results suggest that the choice of prerequisite courses may meaningfully change the historical grade-based difficulty of a pathway.
-
-However, some high-difficulty alternatives depend on courses with limited historical data. In particular, GEOG 222 has only two historical years represented in these comparisons.
-
-The differences should therefore be interpreted as observed grade-based variation, not as precise measures of how much harder one pathway is.
+The largest gaps occur for **COSC 304** and **COSC 341**, each at **17.5 difficulty points**. Several EESC courses show 16.5-point gaps. Some high-scoring routes rely on prerequisites with limited history; **GEOG 222**, for example, has only two historical years represented. These gaps describe observed grade-based variation, not causal differences in course difficulty or workload.
 
 ### Distribution of lowest difficulty scores by target course
 
-Instead of treating all 403 pathways as independent observations, we also calculated the lowest fully scored difficulty for each of the 98 target courses.
+To avoid overrepresenting courses with many alternatives, we take **one lowest fully scored difficulty per target course**.
 
-This avoids giving more weight to target courses simply because they have more alternative prerequisite combinations.
-
-| Difficulty range | Number of target courses | Percentage |
+| Difficulty range | Target courses | Percentage |
 |---|---:|---:|
 | 5 to <10 | 3 | 3.06% |
 | 10 to <15 | 9 | 9.18% |
@@ -208,162 +195,123 @@ This avoids giving more weight to target courses simply because they have more a
 | 30 to <35 | 2 | 2.04% |
 | **Total** | **98** | **100% (rounded)** |
 
-The largest group is the 20 to below 25 difficulty interval, containing 30 target courses (30.61%).
-
-Together, the intervals between 15 and below 30 account for 85.71% of target courses.
-
-This indicates that most target courses have a lowest observed prerequisite pathway score within a relatively narrow portion of the theoretical 0–100 scale.
+The largest group is the **20 to below 25** band (30 targets, 30.61%). Together, the bands from **15 to below 30 cover 85.71%** of targets. Thus, most targets' lowest observed pathway difficulty scores fall within a relatively narrow portion of the theoretical 0–100 scale.
 
 ### Figures
 
-![20 target courses with the lowest observed pathway scores](../output/figures/rq4_lowest_difficulty_by_course.png)
+The three figures below were regenerated from the shared-parser difficulty dataset. Their underlying seven interpretation CSVs match the original results exactly; the images were confirmed generated, but were not required to be byte-identical to the old PNGs.
 
-*Figure 1. The 20 upper-level Science target courses with the lowest observed prerequisite pathway difficulty scores. Each target is represented by its lowest fully scored prerequisite combination. BIOC 494, COSC 304, and COSC 341 have the lowest scores (5.0), followed by several courses with scores of 13.0. Lower values reflect higher historical grades in prerequisite courses, not necessarily easier target courses.*
+![20 target courses with the lowest observed pathway scores](../output/figures/rq4_lowest_difficulty_by_course_shared.png)
 
-![Largest differences between prerequisite alternatives](../output/figures/rq4_largest_pathway_gaps_by_course.png)
+*Figure 1. The 20 upper-level Science targets with the lowest observed prerequisite pathway scores. BIOC 494, COSC 304, and COSC 341 have scores of 5.0. Lower values represent higher historical grades in the prerequisites, not necessarily easier target courses.*
 
-*Figure 2. The 15 target courses with the greatest differences between their highest- and lowest-scoring prerequisite pathways. COSC 304 and COSC 341 have the largest gaps (17.5 points), followed by EESC 356, EESC 422, EESC 431, and EESC 435 (16.5 points). The differences illustrate how alternative prerequisite combinations can produce substantially different historical difficulty estimates.*
+![Largest differences between prerequisite alternatives](../output/figures/rq4_largest_pathway_gaps_by_course_shared.png)
 
-![Lowest observed pathway difficulty across target courses](../output/figures/rq4_best_pathway_percentage_distribution.png)
+*Figure 2. The 15 target courses with the largest differences between the highest- and lowest-scoring alternatives. COSC 304 and COSC 341 have gaps of 17.5, followed by several EESC courses at 16.5.*
 
-*Figure 3. Percentage distribution of the lowest observed prerequisite pathway difficulty for each of the 98 target courses. Each target is counted once, avoiding overrepresentation of courses with many alternative pathways. The largest group falls between 20 and below 25 (30.61%), followed by 15 to below 20 (28.57%) and 25 to below 30 (26.53%).*
+![Lowest observed pathway difficulty across target courses](../output/figures/rq4_best_pathway_percentage_distribution_shared.png)
+
+*Figure 3. Percentage distribution of each target course's lowest observed score. Each target is counted once. The largest band is 20 to below 25 (30.61%), followed by 15 to below 20 (28.57%) and 25 to below 30 (26.53%).*
 
 ## Interpretation
 
-**Lowest observed pathway scores (Figure 1).** BIOC 494, COSC 304, and COSC 341 have the lowest observed scores of 5.0. Under the historical difficulty formula, these correspond to estimated prerequisite median grades of 95%.
+**Lowest observed scores (Figure 1).** BIOC 494, COSC 304, and COSC 341 have the lowest observed values of 5.0, corresponding to estimated prerequisite median grades of 95%. These values characterize the *prerequisites*, not the target courses. A low-scoring pathway may involve upper-level or specialized courses, different grading practices, or additional standing requirements. COSC 304's COSC 123 route is an example where a numerically low score does not by itself imply broad student eligibility.
 
-However, these values describe prerequisite courses rather than the target courses themselves.
+**Variation across alternatives (Figure 2).** The gaps for COSC 304, COSC 341, and several EESC courses indicate that choosing different prerequisite combinations can change the historical grade-based estimate substantially. Such differences should not be interpreted as measures of how much harder a route will be for an individual student. They do not incorporate program standing, grade cutoffs, scheduling, previous qualifications, or historical cohort differences.
 
-A low-scoring pathway may involve specialized upper-level prerequisites with different grading practices or student populations. It may also require academic standing or other conditions.
+**Distribution across targets (Figure 3).** Most targets have a lowest scored route between 15 and 30. Specifically, 28.57% fall between 15 and below 20, 30.61% between 20 and below 25, and 26.53% between 25 and below 30. Only 3.06% have a lowest score below 10, and 2.04% lie between 30 and below 35.
 
-For example, the COSC 304 pathway involving COSC 123 also requires third-year standing. Therefore, the lowest numerical score is not necessarily the most accessible option for every student.
-
-**Differences between alternatives (Figure 2).** Some target courses have substantial differences between their alternative prerequisite pathways.
-
-COSC 304 and COSC 341 have the largest observed gaps of 17.5 difficulty points. EESC 356, EESC 422, EESC 431, and EESC 435 each have gaps of 16.5.
-
-This suggests that alternative prerequisite choices may matter when comparing historical academic difficulty.
-
-However, the numerical differences do not account for course availability, prior qualifications, grade thresholds, or eligibility restrictions. A student may not necessarily qualify for the lowest-scoring route.
-
-Furthermore, some alternatives contain prerequisite courses with fewer years of historical grade data, which limits the reliability of direct comparisons.
-
-**Distribution across target courses (Figure 3).** Most target courses have a lowest observed prerequisite difficulty score between 15 and 30.
-
-Specifically, 28.57% fall between 15 and below 20, 30.61% between 20 and below 25, and 26.53% between 25 and below 30.
-
-Together, these categories represent 85.71% of the 98 target courses.
-
-Only 3.06% have a lowest observed score below 10, while 2.04% fall between 30 and below 35.
-
-This indicates that the lowest observed pathway scores are concentrated within a relatively narrow range rather than being spread evenly across the full theoretical difficulty scale.
-
-**Overall interpretation.** Across all 403 fully scored prerequisite pathways, the mean difficulty is 24.03 and the median is 24.50.
-
-The results demonstrate that alternative prerequisite combinations can vary substantially in historical grade-based difficulty for some target courses, while most targets have at least one option with a score between 15 and 30.
-
-The number of courses within each pathway remains important. A one-course pathway and a three-course pathway may have the same average difficulty but require very different amounts of coursework.
-
-Therefore, the results are best interpreted as a comparison of historical grade patterns associated with alternative immediate prerequisites, rather than as a complete measure of student workload or academic accessibility.
+**Overall interpretation.** Across the 403 complete pathways, mean difficulty is **24.03** and median difficulty is **24.50**. Alternatives can exhibit substantial grade-based differences, but a lower score does not make an alternative universally easier, faster, or more accessible. A one-course route and a three-course route may have the same average score while demanding different amounts of coursework. The results are therefore a comparison of **historical grade patterns across immediate prerequisite options**, not a full estimate of total student workload or academic accessibility.
 
 ## Limitations
 
-- **Historical grades as a difficulty proxy.** Student grades are influenced by instructors, assessment practices, student populations, and course content. A lower median grade does not necessarily establish that a course is intrinsically harder.
-
-- **Estimated rather than exact medians.** The API provides grouped grade distributions. We use the midpoint of the interval containing the middle student, so the historical medians are approximations rather than exact individual student medians.
-
-- **Unequal historical coverage.** The study uses available data from 2021–2025, but not every course has grades for all five years. Some courses have only one or two years of available data.
-
-- **Missing historical grades.** Twelve of the 132 unique prerequisite courses lack usable historical data. Consequently, 25 of the 428 unique pathways cannot receive complete difficulty scores.
-
-- **Immediate prerequisites only.** The pathways represent requirements directly associated with the target course. They do not recursively include every prerequisite needed to complete the listed courses.
-
-- **Mean difficulty does not represent workload.** We calculate the arithmetic mean of the constituent course difficulty scores. This does not measure total workload, required credits, course duration, or the cumulative difficulty of completing an entire prerequisite sequence.
-
-- **Additional eligibility restrictions.** Academic standing, minimum grades, program restrictions, instructor permission, concurrent enrolment, and other non-course conditions are not incorporated into the numerical rankings. These must be reviewed separately.
-
-- **Alternative-pathway parser limitations.** The updated shared parser matched 95 of 98 manually reviewed target courses but still differed for COSC 310, EESC 301, and EESC 398. The V3 manually reviewed pathways remain the source for the current analysis until those issues are resolved.
-
-- **Incomplete pathways may affect rankings.** Some target courses have alternative pathways without complete grade data. Therefore, the lowest observed difficulty is not necessarily the lowest possible difficulty among every eligible option.
-
-- **Pathway availability is not considered.** The analysis does not account for course scheduling, seat availability, timetable conflicts, or whether a student has already completed a prerequisite.
-
-- **No causal interpretation.** Differences in historical grades do not establish that selecting one prerequisite route would cause an individual student to receive higher or lower grades.
+- **Historical grades as a proxy.** Medians reflect grading practices, assessment design, student selection, instructors, and course content; they are not an intrinsic measure of difficulty.
+- **Grouped-bin median estimates.** The API provides interval counts, so the median is approximated by a grade-bin midpoint rather than calculated from individual marks.
+- **Unequal coverage.** Courses may have fewer than five available years; 125 fully scored pathways include at least one prerequisite with limited years.
+- **Missing historical grades.** Twelve prerequisite courses have no usable scores, leaving 25 unique combinations incomplete.
+- **Immediate prerequisites only.** We do not recursively include the prerequisites of the courses in a pathway.
+- **Arithmetic-mean score.** The calculation does not measure cumulative workload, credits, duration, or the total number of requirements completed.
+- **Eligibility restrictions.** Standing, minimum marks, program conditions, permission, concurrent enrolment, and credit requirements are documented separately, not enforced by the rankings.
+- **Parser representation.** The shared parser now agrees with the manually audited course-only combinations for all 98 targets; this does not validate its handling of every possible calendar wording or non-course eligibility requirement.
+- **Incomplete alternatives.** A target's lowest observed scored option may not be its true lowest-scoring option if some alternatives have missing data.
+- **Availability and scheduling.** Course offerings, seats, timetable conflicts, and an individual's completed credits are outside the analysis.
+- **No causal inference.** Historical differences do not show that taking a different route would cause a student to earn a higher or lower grade.
 
 ## Changes and Validation
 
-- Identified 98 current upper-level Science courses with alternative prerequisites from the shared UBCO prerequisite network.
-
-- Preserved the original prerequisite audit and generated a manually corrected V3 audit after identifying incorrect grouping and branching behaviour.
-
-- Corrected separate prerequisite alternative groups, nested AND/OR relationships, and complex whole-requirement branches.
-
-- Verified special cases including COSC 304, COSC 344, DATA 311, EESC 312, and EESC 398 against their prerequisite descriptions.
-
-- Compared the manually corrected pathway sets against Brenden's updated shared parser in PR #10. The comparison produced 95 exact matches out of 98 courses.
-
-- Retrieved five years of historical UBCO grade distributions through the UBC Grades API and preserved the original API responses in JSON cache files.
-
-- Calculated historical course difficulty scores for 120 unique prerequisite courses, while flagging 12 courses with unavailable or insufficient data.
-
-- Combined the individual course difficulty scores into 428 unique prerequisite combinations, of which 403 received complete difficulty estimates.
-
-- Generated overall rankings, target-level difficulty comparisons, data-coverage summaries, and visualizations.
-
-- Added a percentage-based target-course distribution to avoid overrepresenting courses with many prerequisite alternatives.
+1. Identified 98 current upper-level Science targets with alternative immediate prerequisites in the shared UBCO network.
+2. Preserved the initial audit and manually reviewed problematic equal-sized alternative groups and nested branches, producing the independent V3 audit.
+3. Evaluated Brenden's PR #10 parser in a separate worktree: **95/98** exact matches, with differences in COSC 310, EESC 301, and EESC 398.
+4. After the merge of **PR #12**, reran shared parser tests and compared all unique course sets: **98/98** exact matches with zero missing or extra combinations.
+5. Merged the updated shared loader/parser and overrides into the RQ4 development branch, and refactored pathway generation to use `course_clauses()` and `course_branches()`.
+6. Confirmed **438** branch-labelled rows, **428** unique course sets, and matching records for **48** branch-specific restrictions against the original V3 data.
+7. Recomputed the shared-parser difficulty dataset using the existing historical grade results: all **428** records matched the original dataset, including **403** complete and **25** incomplete scores.
+8. Regenerated the shared-parser interpretation tables and figures. All **seven CSV result files matched the original files byte for byte**; all **three figures** were successfully generated.
+9. Kept the original V3 audits, original results, and API cache as reproducibility and comparison evidence.
 
 ## Files
 
-**R scripts**
+**Core and validation scripts**
 
-- `RQ4/RQ4_network_analysis.R`
-- `RQ4/RQ4_grades_api.R`
-- `RQ4/RQ4_historical_grades.R`
-- `RQ4/RQ4_pathway_difficulty.R`
-- `RQ4/RQ4_interpret_pathways.R`
+- `R/00_load_network.R`
+- `R/01_requirements.R`
+- `Data/ubco_requirement_overrides.csv`
+- `RQ4/RQ4_network_analysis.R` — updated shared-parser pathway generation
+- `RQ4/RQ4_grades_api.R` — API testing
+- `RQ4/RQ4_historical_grades.R` — historical grade dataset construction
+- `RQ4/RQ4_pathway_difficulty_shared.R` — validated shared-parser scoring
+- `RQ4/RQ4_interpret_pathways_shared.R` — validated shared-parser results and figures
+- `RQ4/rq4_compare_pr12_parser.R` — PR #12 vs V3 comparison
 
-**Prerequisite audits**
+**Prerequisite audits and pathway validation**
 
 - `RQ4/rq4_full_audit.csv`
-- `RQ4/rq4_full_audit_v3.csv`
+- `RQ4/rq4_full_audit_v3.csv` — preserved independent manual reference
 - `RQ4/rq4_brenden_full_audit_v1.csv`
 - `RQ4/rq4_brenden_vs_v3_detailed.csv`
 - `RQ4/rq4_brenden_parser_comparison.csv`
+- `RQ4/rq4_pr12_parser_comparison.csv`
+- `output/tables/rq4_full_audit_shared.csv`
+- `output/tables/rq4_pathways_shared.csv`
+- `output/tables/rq4_pathway_restrictions_shared.csv`
+- `output/tables/rq4_shared_pathway_comparison.csv`
 
-**Historical grade datasets**
+**Historical grade data**
 
+- `RQ4/grade_api_cache/` — cached raw successful UBC Grades API JSON responses
 - `output/tables/rq4_historical_course_grades.csv`
 - `output/tables/rq4_historical_session_quality.csv`
 - `output/tables/rq4_historical_grade_bins.csv`
 - `output/tables/rq4_unique_prerequisites.csv`
 
-**Pathway results**
+**Scoring and interpretation results**
 
-- `output/tables/rq4_pathway_difficulty.csv`
-- `output/tables/rq4_pathway_coverage_summary.csv`
-- `output/tables/rq4_overall_statistics.csv`
-- `output/tables/rq4_easiest_to_hardest.csv`
-- `output/tables/rq4_hardest_to_easiest.csv`
-- `output/tables/rq4_target_comparison.csv`
-- `output/tables/rq4_incomplete_pathways.csv`
-- `output/tables/rq4_limited_history_pathways.csv`
+- `output/tables/rq4_pathway_difficulty_shared.csv`
+- `output/tables/rq4_pathway_coverage_summary_shared.csv`
+- `output/tables/rq4_overall_statistics_shared.csv`
+- `output/tables/rq4_easiest_to_hardest_shared.csv`
+- `output/tables/rq4_incomplete_pathways_shared.csv`
+- `output/tables/rq4_limited_history_pathways_shared.csv`
+- `output/tables/rq4_target_comparison_shared.csv`
+- `output/tables/rq4_best_observed_pathways_shared.csv`
+- `output/tables/rq4_best_pathway_difficulty_bands_shared.csv`
+
+The corresponding original V3 result CSVs are retained, along with `rq4_hardest_to_easiest.csv` from the earlier analysis.
 
 **Figures**
 
-- `output/figures/rq4_lowest_difficulty_by_course.png`
-- `output/figures/rq4_largest_pathway_gaps_by_course.png`
-- `output/figures/rq4_best_pathway_percentage_distribution.png`
+- `output/figures/rq4_lowest_difficulty_by_course_shared.png`
+- `output/figures/rq4_largest_pathway_gaps_by_course_shared.png`
+- `output/figures/rq4_best_pathway_percentage_distribution_shared.png`
+
+The original figures without `_shared` are retained for comparison.
 
 ## Conclusion
 
-RQ4 evaluated alternative prerequisite pathways for 98 upper-level Science courses at UBC Okanagan using historical grade distributions from 2021–2025.
+RQ4 compares alternative immediate prerequisite pathways for **98 upper-level Science courses** at UBC Okanagan using historical grade distributions from **2021–2025**. Of **428** distinct course combinations, **403** received complete grade-based scores. Their mean difficulty was **24.03** and median was **24.50**.
 
-Of 428 unique immediate prerequisite combinations, 403 received complete historical difficulty scores. Their mean difficulty was 24.03, and their median was 24.50.
+Most targets have a lowest observed score between **15 and 30**, but some show substantial differences between alternatives. COSC 304 and COSC 341 have the largest observed gaps (**17.5 points**).
 
-Most target courses had a lowest observed prerequisite pathway score between 15 and 30. However, some courses exhibited substantial differences between their alternative routes, with COSC 304 and COSC 341 showing the largest gaps of 17.5 points.
+Following the merge of Brenden's PR #12, we replaced manually hard-coded prerequisite generation with the corrected shared parser and validated its output against the independent V3 audit. **All 98 targets, 428 unique combinations, 48 restrictions, 428 difficulty records, and seven interpretation tables matched.** The integration therefore **does not change the numerical findings**.
 
-These findings suggest that alternative prerequisite selection can meaningfully affect historical grade-based difficulty estimates for certain target courses.
-
-Nevertheless, a lower historical difficulty score does not necessarily indicate an easier or more accessible academic route. Additional eligibility restrictions, prerequisite course counts, historical data coverage, and individual student circumstances must be considered.
-
-Overall, the analysis demonstrates the value of combining a structured prerequisite network with historical academic performance data to compare alternative course pathways, while preserving the distinction between estimated grade-based difficulty and actual student accessibility.
+The scores remain limited proxies based on historical grades in *immediate prerequisites*. Lower scores do not necessarily indicate faster, easier, or more accessible academic routes; student eligibility, course counts, data coverage, and scheduling must be considered separately. The analysis demonstrates how structured prerequisite relationships and historical grade data can be combined to compare alternatives without conflating estimated grade-based difficulty with actual academic accessibility.

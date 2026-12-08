@@ -1,7 +1,6 @@
-# Run from the original project folder after RQ4_pathway_difficulty.R.
 # This script does not call the UBC Grades API or change the existing pathway file.
 
-input_path <- "output/tables/rq4_pathway_difficulty.csv"
+input_path <- "output/tables/rq4_pathway_difficulty_shared.csv"
 output_tables <- "output/tables"
 output_figures <- "output/figures"
 
@@ -44,16 +43,37 @@ summary_stats <- data.frame(
   Max_Difficulty = max(scores),
   stringsAsFactors = FALSE
 )
-write.csv(summary_stats, file.path(output_tables, "rq4_overall_statistics.csv"), row.names = FALSE)
+write.csv(
+  summary_stats,
+  file.path(output_tables, "rq4_overall_statistics_shared.csv"),
+  row.names = FALSE
+)
 
 # Export complete pathways from lowest to highest score. Ties receive the same rank.
 ranked <- scored[order(scored$Average_Difficulty, scored$Target_Course,
                        scored$Prerequisites), , drop = FALSE]
 ranked$Overall_Rank <- as.integer(rank(ranked$Average_Difficulty, ties.method = "min"))
-write.csv(ranked, file.path(output_tables, "rq4_easiest_to_hardest.csv"), row.names = FALSE, na = "")
-write.csv(incomplete, file.path(output_tables, "rq4_incomplete_pathways.csv"), row.names = FALSE, na = "")
+
+write.csv(
+  ranked,
+  file.path(output_tables, "rq4_easiest_to_hardest_shared.csv"),
+  row.names = FALSE,
+  na = ""
+)
+write.csv(
+  incomplete,
+  file.path(output_tables, "rq4_incomplete_pathways_shared.csv"),
+  row.names = FALSE,
+  na = ""
+)
+
 limited <- scored[is.na(scored$Min_Years_Used) | scored$Min_Years_Used < 5, , drop = FALSE]
-write.csv(limited, file.path(output_tables, "rq4_limited_history_pathways.csv"), row.names = FALSE, na = "")
+write.csv(
+  limited,
+  file.path(output_tables, "rq4_limited_history_pathways_shared.csv"),
+  row.names = FALSE,
+  na = ""
+)
 
 # Summarize all target courses, including targets with no complete pathways.
 targets <- sort(unique(pathways$Target_Course))
@@ -63,22 +83,32 @@ target_summary <- do.call(rbind, lapply(targets, function(target) {
                       !is.na(all_rows$Average_Difficulty), , drop = FALSE]
   if (!nrow(valid)) {
     return(data.frame(
-      Target_Course = target, Total_Pathways = nrow(all_rows),
-      Complete_Pathways = 0L, Incomplete_Pathways = nrow(all_rows),
-      Best_Difficulty = NA_real_, Worst_Difficulty = NA_real_,
-      Difficulty_Gap = NA_real_, Tied_Best = 0L, Best_Pathways = "",
+      Target_Course = target,
+      Total_Pathways = nrow(all_rows),
+      Complete_Pathways = 0L,
+      Incomplete_Pathways = nrow(all_rows),
+      Best_Difficulty = NA_real_,
+      Worst_Difficulty = NA_real_,
+      Difficulty_Gap = NA_real_,
+      Tied_Best = 0L,
+      Best_Pathways = "",
       Best_Implied_Historical_Median = NA_real_,
-      All_Pathways_Complete = FALSE, stringsAsFactors = FALSE
+      All_Pathways_Complete = FALSE,
+      stringsAsFactors = FALSE
     ))
   }
+
   best <- min(valid$Average_Difficulty)
   worst <- max(valid$Average_Difficulty)
   selected <- valid[valid$Average_Difficulty == best, , drop = FALSE]
+
   data.frame(
-    Target_Course = target, Total_Pathways = nrow(all_rows),
+    Target_Course = target,
+    Total_Pathways = nrow(all_rows),
     Complete_Pathways = nrow(valid),
     Incomplete_Pathways = nrow(all_rows) - nrow(valid),
-    Best_Difficulty = best, Worst_Difficulty = worst,
+    Best_Difficulty = best,
+    Worst_Difficulty = worst,
     Difficulty_Gap = round(worst - best, 4),
     Tied_Best = nrow(selected),
     Best_Pathways = paste(selected$Prerequisites, collapse = " | "),
@@ -89,32 +119,50 @@ target_summary <- do.call(rbind, lapply(targets, function(target) {
 }))
 target_summary <- target_summary[order(-target_summary$Difficulty_Gap,
                                        target_summary$Target_Course), , drop = FALSE]
-write.csv(target_summary, file.path(output_tables, "rq4_target_comparison.csv"), row.names = FALSE, na = "")
+
+write.csv(
+  target_summary,
+  file.path(output_tables, "rq4_target_comparison_shared.csv"),
+  row.names = FALSE,
+  na = ""
+)
 
 best_rows <- scored[scored$Is_Lowest_Observed_Difficulty, , drop = FALSE]
-write.csv(best_rows, file.path(output_tables, "rq4_best_observed_pathways.csv"), row.names = FALSE, na = "")
+write.csv(
+  best_rows,
+  file.path(output_tables, "rq4_best_observed_pathways_shared.csv"),
+  row.names = FALSE,
+  na = ""
+)
 
 # A course-level percentage distribution: ONE lowest observed score per target.
 # This avoids giving extra weight to targets that have many alternate pathways.
 valid_targets <- target_summary[!is.na(target_summary$Best_Difficulty), , drop = FALSE]
 if (!nrow(valid_targets)) stop("No target-course scores available")
+
 breaks <- seq(0, 105, by = 5)
 labels <- paste0(head(breaks, -1), " to <", tail(breaks, -1))
 classified <- cut(valid_targets$Best_Difficulty, breaks = breaks,
                   right = FALSE, include.lowest = TRUE, labels = labels)
 if (any(is.na(classified))) stop("Some difficulty scores fall outside the 0-100 scale")
+
 counts <- as.integer(table(classified))
 share <- data.frame(
-  Difficulty_Band = labels, Target_Courses = counts,
+  Difficulty_Band = labels,
+  Target_Courses = counts,
   Proportion = counts / nrow(valid_targets),
   Percentage = round(100 * counts / nrow(valid_targets), 2),
   stringsAsFactors = FALSE
 )
-write.csv(share, file.path(output_tables, "rq4_best_pathway_difficulty_bands.csv"), row.names = FALSE)
+write.csv(
+  share,
+  file.path(output_tables, "rq4_best_pathway_difficulty_bands_shared.csv"),
+  row.names = FALSE
+)
 
 # Figure 1: percentage of target courses by their lowest scored pathway.
 visible <- share[share$Target_Courses > 0, , drop = FALSE]
-png(file.path(output_figures, "rq4_best_pathway_percentage_distribution.png"),
+png(file.path(output_figures, "rq4_best_pathway_percentage_distribution_shared.png"),
     width = 1350, height = 850, res = 150)
 par(mar = c(8, 5, 4, 2))
 positions <- barplot(visible$Percentage, names.arg = visible$Difficulty_Band,
@@ -132,8 +180,9 @@ dev.off()
 spread <- target_summary[!is.na(target_summary$Difficulty_Gap) &
                            target_summary$Complete_Pathways >= 2, , drop = FALSE]
 spread <- head(spread[order(-spread$Difficulty_Gap, spread$Target_Course), , drop = FALSE], 15)
+
 if (nrow(spread)) {
-  png(file.path(output_figures, "rq4_largest_pathway_gaps_by_course.png"),
+  png(file.path(output_figures, "rq4_largest_pathway_gaps_by_course_shared.png"),
       width = 1350, height = 980, res = 150)
   par(mar = c(5, 9, 4, 2))
   barplot(rev(spread$Difficulty_Gap), names.arg = rev(spread$Target_Course),
@@ -148,7 +197,8 @@ if (nrow(spread)) {
 lowest_targets <- head(valid_targets[
   order(valid_targets$Best_Difficulty, valid_targets$Target_Course), , drop = FALSE
 ], 20)
-png(file.path(output_figures, "rq4_lowest_difficulty_by_course.png"),
+
+png(file.path(output_figures, "rq4_lowest_difficulty_by_course_shared.png"),
     width = 1350, height = 1100, res = 150)
 par(mar = c(5, 9, 4, 2))
 barplot(rev(lowest_targets$Best_Difficulty),
@@ -161,14 +211,28 @@ dev.off()
 
 cat("\nOverall statistics:\n")
 print(summary_stats, row.names = FALSE)
+
 cat("\nLowest observed score across target courses:\n")
 cat("Mean:", round(mean(valid_targets$Best_Difficulty), 2),
     "Median:", round(median(valid_targets$Best_Difficulty), 2), "\n")
+
 cat("\nTarget-course difficulty percentages:\n")
 print(visible, row.names = FALSE)
+
 cat("\n15 largest differences:\n")
 print(spread[, c("Target_Course", "Best_Difficulty", "Worst_Difficulty",
                  "Difficulty_Gap")], row.names = FALSE)
+
 cat("\nOutputs saved in", output_tables, "and", output_figures, "\n")
+cat("Saved:", file.path(output_tables, "rq4_overall_statistics_shared.csv"), "\n")
+cat("Saved:", file.path(output_tables, "rq4_easiest_to_hardest_shared.csv"), "\n")
+cat("Saved:", file.path(output_tables, "rq4_incomplete_pathways_shared.csv"), "\n")
+cat("Saved:", file.path(output_tables, "rq4_limited_history_pathways_shared.csv"), "\n")
+cat("Saved:", file.path(output_tables, "rq4_target_comparison_shared.csv"), "\n")
+cat("Saved:", file.path(output_tables, "rq4_best_observed_pathways_shared.csv"), "\n")
+cat("Saved:", file.path(output_tables, "rq4_best_pathway_difficulty_bands_shared.csv"), "\n")
+cat("Saved:", file.path(output_figures, "rq4_best_pathway_percentage_distribution_shared.png"), "\n")
+cat("Saved:", file.path(output_figures, "rq4_largest_pathway_gaps_by_course_shared.png"), "\n")
+cat("Saved:", file.path(output_figures, "rq4_lowest_difficulty_by_course_shared.png"), "\n")
 cat("Note: best means lowest observed score among fully scored pathways;\n")
 cat("eligibility restrictions and course-offering schedules are not evaluated here.\n")
